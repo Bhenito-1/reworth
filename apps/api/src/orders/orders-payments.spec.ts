@@ -39,6 +39,8 @@ function baseOrder(overrides: Record<string, unknown> = {}) {
     totalKobo: 102_500_00,
     fulfilmentMethod: 'PICKUP' as const,
     status: 'PAYMENT_PENDING' as string,
+    // Sellers confirm an order before the buyer can pay (PaymentsService.initiate).
+    confirmationStatus: 'CONFIRMED' as string,
     buyerProtection: true,
     coverageEndsAt: null as Date | null,
     autoReleaseAt: null as Date | null,
