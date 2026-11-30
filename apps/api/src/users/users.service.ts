@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,6 +10,7 @@ import { ConsentChannel, Prisma } from '@prisma/client';
 import { newMemberReference } from '../common/transaction-reference';
 import { AddressesService } from '../addresses/addresses.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertLaunchArea } from '../region/launch-state';
 import { AuditService } from '../audit/audit.service';
 import type { SaveDeliveryAddressDto } from './dto/delivery-address.dto';
 import type { UpdateProfileDto } from './dto/update-profile.dto';
@@ -150,6 +152,9 @@ export class UsersService {
     });
     if (!existing) {
       throw new NotFoundException('Profile not found');
+    }
+    if (dto.preferredCommunity !== undefined) {
+      assertLaunchArea(dto.preferredCommunity);
     }
 
     const updated = await this.prisma.profile.update({
@@ -383,6 +388,9 @@ export class UsersService {
       include: { profile: true, addresses: true },
     });
     if (!user) throw new NotFoundException('User not found');
+    if (user.status === 'DELETED') {
+      throw new BadRequestException('Account already deleted');
+    }
 
     const phonePseudo = deletedHash(userId, 'phone');
     const emailPseudo = `${deletedHash(userId, 'email')}@deleted.reworth.local`;
@@ -409,7 +417,12 @@ export class UsersService {
             fullName: null,
             avatarUrl: null,
             bio: null,
+            birthYear: null,
+            preferredCommunity: '',
+            handle: null,
             showFullName: false,
+            quietHoursStart: null,
+            quietHoursEnd: null,
           },
         });
       }
@@ -420,14 +433,20 @@ export class UsersService {
         data: {
           line1: '[redacted]',
           line2: null,
+          community: '[redacted]',
           geoLat: null,
           geoLng: null,
           label: 'Deleted',
         },
       });
 
-      // Drop unsold listings with no order. Sold listings, orders, and
-      // payments stay so completed sales remain on record.
+      await tx.sellerPayoutAccount.deleteMany({ where: { userId } });
+      await tx.verification.deleteMany({ where: { userId } });
+      await tx.cartItem.deleteMany({ where: { userId } });
+      await tx.webPushSubscription.deleteMany({ where: { userId } });
+
+      // Drop unsold listings with no order. Sold listings, orders, payments,
+      // and payouts are not modified — transaction history stays intact.
       await tx.listing.updateMany({
         where: { sellerId: userId },
         data: { addressPrivate: null },
