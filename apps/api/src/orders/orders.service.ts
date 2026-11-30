@@ -72,6 +72,7 @@ import { ReferralsService } from '../referrals/referrals.service';
 import { TrustScoreService } from '../reviews/trust-score.service';
 import { LuxuryAuthService } from '../verticals/luxury-auth.service';
 import { HomeCache } from '../home/home.cache';
+import { assertLaunchState } from '../region/launch-state';
 import { ChatGateway } from '../chat/chat.gateway';
 import { SwapProposalsService } from '../swap/swap-proposals.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -456,6 +457,8 @@ export class OrdersService {
     if (listing.status === 'RESERVED' && !negotiatedEarly) {
       throw new ConflictException('Listing is reserved for another buyer');
     }
+    assertLaunchState(listing.city);
+    assertLaunchState(dto.deliveryCity);
 
     let amountKobo = listing.priceKobo;
     let offerId: string | undefined = dto.offerId;

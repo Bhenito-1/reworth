@@ -108,7 +108,7 @@ describe('RegionConfigService — config-only city expansion', () => {
     svc.reload(dir);
 
     const pilot = svc.listCities();
-    expect(pilot.map((c) => c.city).sort()).toEqual(['abuja', 'lagos']);
+    expect(pilot.map((c) => c.city).sort()).toEqual(['lagos']);
     expect(svc.listCities({ all: true }).map((c) => c.city).sort()).toEqual([
       'abuja',
       'ibadan',
@@ -118,7 +118,7 @@ describe('RegionConfigService — config-only city expansion', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('snaps GPS near Bodija to Ibadan community (locate)', () => {
+  it('keeps GPS locate inside the launch state', () => {
     const dir = join(tmpdir(), `reworth-locate-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -145,9 +145,11 @@ describe('RegionConfigService — config-only city expansion', () => {
     const svc = new RegionConfigService(config);
     svc.reload(dir);
 
-    const hit = svc.nearestFromLatLng(7.432, 3.913);
-    expect(hit?.city).toBe('ibadan');
-    expect(hit?.community).toBe('BODIJA');
+    const outside = svc.nearestFromLatLng(7.432, 3.913);
+    expect(outside).toBeNull();
+
+    const hit = svc.nearestFromLatLng(6.52, 3.37);
+    expect(hit?.city).toBe('lagos');
     expect(hit?.distanceKm).toBeLessThan(1);
 
     rmSync(dir, { recursive: true, force: true });

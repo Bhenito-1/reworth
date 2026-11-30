@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@reworth/ui-web";
 import { OnboardingShell } from "../../../components/OnboardingShell";
+import { LaunchStateNote } from "../../../components/LaunchStateNote";
 import { apiFetch, ApiError } from "../../../lib/api";
 import { areaChoices, FALLBACK_AREAS, FALLBACK_STATES, type AreaChoice } from "../../../lib/areas";
 import { getAccessToken } from "../../../lib/auth";
@@ -24,7 +25,7 @@ export default function OnboardingProfilePage() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [states, setStates] = useState<RegionCity[]>([...FALLBACK_STATES]);
-  const [stateKey, setStateKey] = useState("");
+  const [stateKey, setStateKey] = useState("lagos");
   const [areas, setAreas] = useState<AreaChoice[]>([]);
   const [community, setCommunity] = useState("");
   const [bio, setBio] = useState("");
@@ -179,6 +180,7 @@ export default function OnboardingProfilePage() {
             ))}
           </select>
         </label>
+        <LaunchStateNote />
 
         <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--rw-ink)]">
           Preferred area

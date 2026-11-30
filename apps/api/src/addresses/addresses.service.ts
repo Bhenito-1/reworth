@@ -3,6 +3,7 @@ import type { Address, AddressKind } from '@prisma/client';
 import { ADDRESS_KIND } from './address-kind';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertLaunchState } from '../region/launch-state';
 import { RoutingService } from '../routing/routing.service';
 import { normalizeStreetKey } from '../routing/street-key';
 import type { SaveDeliveryAddressDto } from '../users/dto/delivery-address.dto';
@@ -90,6 +91,7 @@ export class AddressesService {
     if (line1.length < 3) {
       throw new BadRequestException('Address line is too short');
     }
+    assertLaunchState(input.city);
     const label =
       kind === ADDRESS_KIND.PICKUP ? this.pickupLabel() : this.deliveryLabel();
     const existing = await this.getDefault(userId, kind);

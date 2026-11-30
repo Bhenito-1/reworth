@@ -1,5 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { normalizeCity } from '../intelligence/city-scope';
+import { assertLaunchState } from '../region/launch-state';
 import {
   VALUATION_PROVIDER,
   type ValuationProvider,
@@ -43,6 +44,7 @@ export class ValuationProductService {
     listingId?: string;
     city?: string;
   }): Promise<ValuationCardDto> {
+    assertLaunchState(input.city);
     const city = normalizeCity(input.city);
     let result: Record<string, unknown>;
 
@@ -51,6 +53,7 @@ export class ValuationProductService {
         where: { id: input.listingId },
       });
       if (listing) {
+        assertLaunchState(listing.city);
         const v = await this.valuation.value({
           id: listing.id,
           city: listing.city,

@@ -12,6 +12,7 @@ import {
 } from '@prisma/client';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertLaunchState } from '../region/launch-state';
 import { PERSONA_C_RELOCATION_ITEMS } from './corporate-persona-c.fixture';
 import type {
   CorporateApplyDto,
@@ -93,6 +94,8 @@ export class CorporateService {
     if (Number.isNaN(deadline.getTime()) || deadline.getTime() <= Date.now()) {
       throw new BadRequestException('deadline must be in the future');
     }
+    assertLaunchState(dto.cityFrom);
+    assertLaunchState(dto.cityTo);
 
     const project = await this.prisma.relocationProject.create({
       data: {

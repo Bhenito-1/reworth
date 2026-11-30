@@ -434,7 +434,7 @@ export function DiscoveryHomePage() {
                 className="absolute left-0 z-20 mt-2 w-[min(100vw-2rem,22rem)] rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-4 shadow-lg"
               >
                 <p className="text-sm text-[var(--rw-ink-muted)]">
-                  Pick a state, then an area. Home keeps showing every listing until you apply this.
+                  Choose an area in Lagos.
                 </p>
                 <p className="mt-3 text-sm font-semibold">State</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -457,8 +457,8 @@ export function DiscoveryHomePage() {
                           setDraftArea("");
                         }}
                       >
-                        {item.displayName}
-                      </Chip>
+                    {item.displayName}
+                    </Chip>
                     );
                   })}
                 </div>

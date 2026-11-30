@@ -42,16 +42,20 @@ export const REGION_REQUIRED_KEYS = [
 
 export const DEFAULT_CITY_KEY = 'lagos';
 
-/** Default consumer pilot: SW + Abuja + PH. Override via REGION_PILOT_CITIES. */
+/**
+ * Initial launch is Lagos only.
+ * Other states remain in config/regions with status "supply".
+ * To open a state: set that file's status back to "pilot" and uncomment it here.
+ */
 export const DEFAULT_PILOT_CITY_KEYS = [
   'lagos',
-  'ogun',
-  'ibadan',
-  'osun',
-  'ondo',
-  'ekiti',
-  'edo',
-  'abuja',
-  'port-harcourt',
-  'kano',
+  // 'ogun',
+  // 'ibadan',
+  // 'osun',
+  // 'ondo',
+  // 'ekiti',
+  // 'edo',
+  // 'abuja',
+  // 'port-harcourt',
+  // 'kano',
 ] as const;

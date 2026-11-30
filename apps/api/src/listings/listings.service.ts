@@ -48,6 +48,7 @@ import {
   DeliveryPricingService,
   PICKUP_ADDRESS_QUOTE_SELECT,
 } from '../delivery/delivery-pricing.service';
+import { assertLaunchArea, assertLaunchState } from '../region/launch-state';
 import { RoutingService } from '../routing/routing.service';
 import type {
   AttachImagesDto,
@@ -192,6 +193,8 @@ export class ListingsService {
       },
     });
     if (!listing) throw new NotFoundException('Listing not found');
+    assertLaunchState(listing.city);
+    assertLaunchState(dropoffAddress?.city);
     if (listing.sellerId === userId) {
       throw new BadRequestException('Cannot quote delivery on your own listing');
     }
@@ -265,6 +268,8 @@ export class ListingsService {
   }
 
   async create(sellerId: string, dto: CreateListingDto) {
+    assertLaunchState(dto.city);
+    assertLaunchArea(dto.community);
     let geoLat = dto.geoLat;
     let geoLng = dto.geoLng;
     if (dto.community && (geoLat == null || geoLng == null)) {
@@ -405,7 +410,12 @@ export class ListingsService {
       AND: [this.visibility.visibleListingWhere(viewerId)],
     };
     if (query.community) where.community = query.community;
-    if (query.city) where.city = query.city;
+    if (query.mine === '1' && query.city) {
+      assertLaunchState(query.city);
+      where.city = query.city;
+    } else if (query.mine !== '1') {
+      where.city = { equals: 'Lagos', mode: 'insensitive' };
+    }
     if (query.categoryId) where.categoryId = query.categoryId;
     if (query.mine === '1' && viewerId) {
       where.sellerId = viewerId;
@@ -634,6 +644,8 @@ export class ListingsService {
   }
 
   async update(id: string, sellerId: string, dto: UpdateListingDto) {
+    if (dto.city !== undefined) assertLaunchState(dto.city);
+    if (dto.community !== undefined) assertLaunchArea(dto.community);
     const listing = await this.requireOwner(id, sellerId);
     const nextMode = dto.sellingMode ?? listing.sellingMode;
     const resolvedCategoryId = await this.resolveListingCategory(dto);

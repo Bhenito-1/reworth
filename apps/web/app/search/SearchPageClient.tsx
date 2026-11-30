@@ -110,6 +110,11 @@ export default function SearchPageClient() {
   const cityKey = normalizeCityKey(draft.city || "lagos");
 
   useEffect(() => {
+    if (normalizeCityKey(draft.city || "lagos") === "lagos") return;
+    setDraft((current) => ({ ...current, city: "Lagos", community: undefined }));
+  }, [draft.city]);
+
+  useEffect(() => {
     let cancelled = false;
   void getRegion(cityKey).then((region) => {
       if (cancelled) return;
@@ -445,7 +450,7 @@ export default function SearchPageClient() {
 
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium" htmlFor="f-city">
-              City
+              State
             </label>
             <select
               id="f-city"
@@ -471,10 +476,7 @@ export default function SearchPageClient() {
             >
               {(cities.length
                 ? cities
-                : [
-                    { key: "lagos", displayName: "Lagos" },
-                    { key: "abuja", displayName: "Abuja" },
-                  ]
+                : [{ key: "lagos", displayName: "Lagos" }]
               ).map((c) => (
                 <option key={c.key} value={normalizeCityKey(c.key || c.city)}>
                   {c.displayName || c.key}

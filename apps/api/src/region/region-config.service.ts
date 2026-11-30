@@ -8,6 +8,7 @@ import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { COMMUNITY_LABEL_DISPLAY } from '@reworth/shared';
 import type { GeocodeResult } from '../providers/geocoding.provider';
+import { isLaunchState } from './launch-state';
 import {
   DEFAULT_CITY_KEY,
   DEFAULT_PILOT_CITY_KEYS,
@@ -171,8 +172,9 @@ export class RegionConfigService implements OnModuleInit {
       })
       .filter((c) => {
         if (opts?.all) return c.status !== 'disabled';
+        if (!isLaunchState(c.city) || c.status !== 'pilot') return false;
         if (pilotOverride) return pilotOverride.has(c.city);
-        return c.status === 'pilot';
+        return true;
       })
       .sort((a, b) => a.displayName.localeCompare(b.displayName));
   }
@@ -303,6 +305,7 @@ export class RegionConfigService implements OnModuleInit {
         }
       }
     }
+    if (best && best.distanceKm > 80) return null;
     return best;
   }
 

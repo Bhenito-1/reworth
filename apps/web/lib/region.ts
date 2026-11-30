@@ -1,9 +1,12 @@
 /**
  * Phase 3.2 — Config-driven cities (GET /regions).
- * Consumer list defaults to pilot (SW + Abuja + PH).
+ * The initial launch lists Lagos only.
  */
 
 import { apiFetch } from "./api";
+
+export const LAUNCH_STATE_NOTE =
+  "ReWorth is available in Lagos. We will open in other states soon.";
 
 export type RegionCity = {
   key: string;
@@ -64,7 +67,7 @@ function asCities(
   return list.map(normalizeCity).filter(Boolean) as RegionCity[];
 }
 
-/** List pilot cities (SW + Abuja + PH). Pass all=true for ops. */
+/** List launch states. Pass all=true for the full config set. */
 export async function listRegions(opts?: {
   all?: boolean;
 }): Promise<RegionCity[]> {
@@ -73,7 +76,12 @@ export async function listRegions(opts?: {
     const res = await apiFetch<
       RegionCity[] | { items?: unknown[]; cities?: unknown[] }
     >(`/regions${qs}`);
-    return asCities(res);
+    const cities = asCities(res);
+    if (opts?.all) return cities;
+    return cities.filter((city) => {
+      const key = (city.city || city.key).trim().toLowerCase().replace(/[\s_]+/g, "-");
+      return key === "lagos";
+    });
   } catch (err) {
     const status = (err as { status?: number })?.status;
     if (status === 404) return [];

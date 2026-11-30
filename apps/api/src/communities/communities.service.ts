@@ -21,6 +21,7 @@ import type {
 } from './dto/communities.dto';
 import { toPublicListing } from '../listings/public-listing.mapper';
 import { PHASE22_COMMUNITY_SEEDS } from './community-seeds';
+import { isLaunchState } from '../region/launch-state';
 
 const ACTIVE_MEMBER: CommunityMembershipStatus[] = ['MEMBER', 'APPROVED'];
 
@@ -36,6 +37,7 @@ export class CommunitiesService {
 
   async seedPrdCommunities() {
     for (const c of PHASE22_COMMUNITY_SEEDS) {
+      if (!isLaunchState(c.city)) continue;
       await this.prisma.community.upsert({
         where: { slug: c.slug },
         create: {
@@ -70,6 +72,7 @@ export class CommunitiesService {
     const rows = await this.prisma.community.findMany({
       where: {
         active: true,
+        city: { equals: 'Lagos', mode: 'insensitive' },
         ...(query.type ? { type: query.type } : {}),
         ...(query.privacy ? { privacy: query.privacy } : {}),
       },
@@ -99,7 +102,7 @@ export class CommunitiesService {
 
   async getBySlugOrId(slugOrId: string, viewerId?: string | null) {
     const community = await this.findCommunity(slugOrId);
-    if (!community || !community.active) {
+    if (!community || !community.active || !isLaunchState(community.city)) {
       throw new NotFoundException('Community not found');
     }
 
@@ -363,7 +366,7 @@ export class CommunitiesService {
     const community = await this.prisma.community.findUnique({
       where: { id },
     });
-    if (!community || !community.active) {
+    if (!community || !community.active || !isLaunchState(community.city)) {
       throw new NotFoundException('Community not found');
     }
     return community;

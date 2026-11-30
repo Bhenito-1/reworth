@@ -365,7 +365,7 @@ export default function CheckoutPage() {
           addressMode === "saved" && savedDelivery
             ? savedDelivery.community
             : addressArea.trim(),
-        deliveryCity: savedDelivery?.city ?? "Lagos",
+        deliveryCity: "Lagos",
       });
       setCartQuote(q);
     } catch {
@@ -583,7 +583,7 @@ export default function CheckoutPage() {
             addressMode === "saved" && savedDelivery
               ? savedDelivery.community
               : addressArea.trim(),
-          deliveryCity: savedDelivery?.city ?? "Lagos",
+          deliveryCity: "Lagos",
         });
         setToast({
           message: "Order placed. The seller will confirm before you can pay.",
@@ -652,10 +652,7 @@ export default function CheckoutPage() {
           addressMode === "saved" && savedDelivery
             ? savedDelivery.community
             : addressArea.trim(),
-        deliveryCity:
-          (addressMode === "saved" && savedDelivery?.city) ||
-          listing?.city ||
-          "Lagos",
+        deliveryCity: "Lagos",
         toLat: dropoff?.toLat,
         toLng: dropoff?.toLng,
         ...(orderIntentId

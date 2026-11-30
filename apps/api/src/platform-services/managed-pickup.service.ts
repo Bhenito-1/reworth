@@ -6,6 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { normalizeCity } from '../intelligence/city-scope';
+import { assertLaunchState } from '../region/launch-state';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoomScanService } from '../room-scan/room-scan.service';
 
@@ -55,6 +56,7 @@ export class ManagedPickupService {
     if (Number.isNaN(slotStartAt.getTime()) || Number.isNaN(slotEndAt.getTime())) {
       throw new BadRequestException('Invalid slot datetime');
     }
+    assertLaunchState(input.city);
 
     const hourKey = watHourKey(slotStartAt);
     if (this.bookedHours.has(hourKey)) {

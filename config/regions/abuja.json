@@ -70,5 +70,5 @@
     "enabled": true,
     "provider": "paystack"
   },
-  "status": "pilot"
+  "status": "supply"
 }

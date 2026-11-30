@@ -187,7 +187,7 @@ export default function SellPage() {
   const [pickupAddress, setPickupAddress] = useState("");
   const [savedPickup, setSavedPickup] = useState<MeDeliveryAddress | null>(null);
   const [pickupMode, setPickupMode] = useState<"saved" | "new">("new");
-  const [stateKey, setStateKey] = useState("");
+  const [stateKey, setStateKey] = useState("lagos");
   const [areaOptions, setAreaOptions] = useState<AreaChoice[]>([]);
   const [donateIfUnsold, setDonateIfUnsold] = useState(false);
   const [donateIfUnsoldDays, setDonateIfUnsoldDays] = useState(30);
@@ -204,7 +204,7 @@ export default function SellPage() {
   const [legalMiddle, setLegalMiddle] = useState("");
   const [legalLast, setLegalLast] = useState("");
   const [cities, setCities] = useState<RegionCity[]>([]);
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState("Lagos");
 
   const [published, setPublished] = useState<PublicListing | null>(null);
 
@@ -295,7 +295,7 @@ export default function SellPage() {
     setPickupMode("saved");
     setPickupAddress(saved!.line1);
     if (!community.trim() && saved!.community) setCommunity(saved!.community);
-    if (!city.trim() && saved!.city) setCity(saved!.city);
+    if (!city.trim() && saved!.city) setCity("Lagos");
   }, [step, savedPickup, pickupAddress, pickupMode, community, city]);
 
   useEffect(() => {
@@ -440,7 +440,7 @@ export default function SellPage() {
     const draftPickup = l.pickupAddress?.trim() ?? "";
     setPickupAddress(draftPickup);
     if (draftPickup) setPickupMode("new");
-    if (l.city) setCity(l.city);
+    if (l.city) setCity("Lagos");
     if (l.donateIfUnsoldDays != null && l.donateIfUnsoldDays > 0) {
       setDonateIfUnsold(true);
       setDonateIfUnsoldDays(l.donateIfUnsoldDays);
@@ -1402,7 +1402,7 @@ export default function SellPage() {
                         const s = savedPickup;
                         if (s?.line1) setPickupAddress(s.line1);
                         if (s?.community) setCommunity(s.community);
-                        if (s?.city) setCity(s.city);
+                        if (s?.city) setCity("Lagos");
                       }}
                     />
                     Use saved pickup (
@@ -1829,7 +1829,7 @@ export default function SellPage() {
                         setPickupMode("saved");
                         setPickupAddress(pick!.line1);
                         if (pick!.community) setCommunity(pick!.community);
-                        if (pick!.city) setCity(pick!.city);
+                        if (pick!.city) setCity("Lagos");
                       } else {
                         setPickupMode("new");
                         setPickupAddress("");

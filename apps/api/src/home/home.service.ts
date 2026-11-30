@@ -127,16 +127,10 @@ export class HomeService {
     lng?: number;
     viewerId?: string | null;
   }): Promise<HomeRail[]> {
-    const cityFilter = query.city?.trim();
-    const cityLabel =
-      cityFilter?.toLowerCase() === 'abuja'
-        ? 'Abuja'
-        : cityFilter?.toLowerCase() === 'lagos' || !cityFilter
-          ? 'Lagos'
-          : cityFilter;
-    const cityWhere = cityFilter
-      ? { city: { equals: cityLabel, mode: 'insensitive' as const } }
-      : null;
+    const cityLabel = 'Lagos';
+    const cityWhere = {
+      city: { equals: cityLabel, mode: 'insensitive' as const },
+    };
 
     const liveWhereBase = {
       status: 'LIVE' as const,

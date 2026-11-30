@@ -437,7 +437,7 @@ export default function CorporatePage() {
                             ? cities
                             : [{ key: "Lagos", displayName: "Lagos" }]
                           ).map((c) => (
-                            <option key={c.key} value={c.key}>
+                            <option key={c.key} value={c.displayName || "Lagos"}>
                               {c.displayName || c.key}
                             </option>
                           ))}
@@ -455,7 +455,7 @@ export default function CorporatePage() {
                             ? cities
                             : [{ key: "Lagos", displayName: "Lagos" }]
                           ).map((c) => (
-                            <option key={c.key} value={c.key}>
+                            <option key={c.key} value={c.displayName || "Lagos"}>
                               {c.displayName || c.key}
                             </option>
                           ))}

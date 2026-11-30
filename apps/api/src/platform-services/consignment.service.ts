@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { normalizeCity } from '../intelligence/city-scope';
+import { assertLaunchState } from '../region/launch-state';
 import { ListingsService } from '../listings/listings.service';
 import { FeeConfigService } from '../monetization/fee-config.service';
 import { RevenueLedgerService } from '../monetization/revenue-ledger.service';
@@ -54,6 +55,7 @@ export class ConsignmentService {
     if (input.askingPriceKobo < input.floorPriceKobo) {
       throw new BadRequestException('askingPriceKobo must be >= floorPriceKobo');
     }
+    assertLaunchState(input.city);
     const feeBps = input.feeBps ?? this.feeBpsDefault();
     const row = await this.prisma.consignment.create({
       data: {

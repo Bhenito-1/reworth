@@ -15,6 +15,7 @@ import {
 } from '../delivery/delivery-pricing.service';
 import { buyerCanCheckoutOnListing } from '../common/buyer-listing-checkout';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertLaunchState } from '../region/launch-state';
 import type { CartQuoteDto, CheckoutCartDto, UpsertCartItemDto } from './dto/cart.dto';
 
 const cartListingSelect = {
@@ -284,10 +285,12 @@ export class CartService {
     const line1 = dto.deliveryLine1?.trim() ?? '';
     const community = dto.deliveryCommunity?.trim() ?? '';
     if (line1.length < 3 || community.length < 2) return null;
+    const city = dto.deliveryCity?.trim() || 'Lagos';
+    assertLaunchState(city);
     return {
       line1,
       community,
-      city: dto.deliveryCity?.trim() || 'Lagos',
+      city,
       country: 'NG',
     };
   }

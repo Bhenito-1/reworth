@@ -9,6 +9,7 @@ import {
   type SearchProviderResult,
 } from '../providers/search.provider';
 import { RegionConfigService } from '../region/region-config.service';
+import { isLaunchState } from '../region/launch-state';
 import { NlSearchParser } from './nl-search.parser';
 import type { NlSearchDto, SearchQueryDto } from './dto/search.dto';
 
@@ -117,6 +118,9 @@ export class SearchService {
   }
 
   private enrichLocationFilters(filters: SearchFilters): void {
+    if (!isLaunchState(filters.city) || !filters.city?.trim()) {
+      filters.city = 'Lagos';
+    }
     if (filters.city) {
       filters.city = this.regions.resolveSearchCity(filters.city);
       filters.cityMatch = this.regions.citySearchVariants(filters.city);
