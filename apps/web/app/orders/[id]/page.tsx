@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -555,7 +556,7 @@ export default function OrderDetailPage() {
       <div className="relative z-10 mx-auto max-w-2xl px-4 pb-24 pt-6 sm:px-8">
         <header className="mb-6 flex items-center justify-between gap-4">
           <BackLink href={ordersHref} />
-          <span className="text-xl font-semibold tracking-tight">ReWorth</span>
+          <BrandMark />
         </header>
 
         <div className="flex flex-wrap items-start justify-between gap-3">

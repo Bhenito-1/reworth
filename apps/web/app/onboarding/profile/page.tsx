@@ -13,6 +13,13 @@ import type { MeResponse } from "../../../lib/types";
 const selectClass =
   "w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-2.5 text-sm text-[var(--rw-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]";
 
+/** Where to go after saving: the `next` the user signed up from, if it is a safe in-app path. */
+function nextAfterProfile(): string {
+  if (typeof window === "undefined") return "/";
+  const next = new URLSearchParams(window.location.search).get("next") ?? "/";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+}
+
 export default function OnboardingProfilePage() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
@@ -107,7 +114,7 @@ export default function OnboardingProfilePage() {
           bio: bio.trim() || null,
         },
       });
-      router.push("/");
+      router.push(nextAfterProfile());
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not save profile.",
@@ -119,7 +126,7 @@ export default function OnboardingProfilePage() {
 
   if (booting) {
     return (
-      <OnboardingShell step={3} totalSteps={3} title="Your profile" subtitle="Loading…">
+      <OnboardingShell title="Your profile" subtitle="Loading…">
         <p className="text-[var(--rw-ink-muted)]" role="status">
           Loading…
         </p>
@@ -129,8 +136,6 @@ export default function OnboardingProfilePage() {
 
   return (
     <OnboardingShell
-      step={3}
-      totalSteps={3}
       title="Customise your profile"
       subtitle="Name, bio, and the area you want to shop in."
     >

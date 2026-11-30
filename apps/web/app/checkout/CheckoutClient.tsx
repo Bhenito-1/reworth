@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -791,7 +792,7 @@ export default function CheckoutPage() {
           <BackLink
             href={cartMode ? "/cart" : `/listings/${listing!.id}`}
           />
-          <span className="text-xl font-semibold tracking-tight">ReWorth</span>
+          <BrandMark />
         </header>
 
         {thumb ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -218,8 +219,8 @@ const FOOTER = [
   {
     title: "Trust & Support",
     links: [
-      { href: "/onboarding", label: "Buyer protection" },
-      { href: "/onboarding", label: "Safe meetup" },
+      { href: "/login?mode=signup", label: "Buyer protection" },
+      { href: "/login?mode=signup", label: "Safe meetup" },
       { href: "/login", label: "Privacy" },
       { href: "/login", label: "Help" },
     ],
@@ -367,7 +368,7 @@ function TradeCard({
   return (
     <article className="relative flex h-full flex-col overflow-hidden rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] shadow-[var(--rw-shadow-float)]">
       <Link
-        href="/onboarding"
+        href="/login?mode=signup"
         className={`flex h-full flex-col rounded-[var(--rw-radius-lg)] ${focus}`}
       >
         <div className="relative aspect-[4/3] bg-[var(--rw-beige)]">
@@ -456,8 +457,7 @@ export function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-[var(--rw-border)] bg-[var(--rw-bg)]">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 lg:grid lg:h-16 lg:grid-cols-[1fr_auto_1fr] lg:px-8">
           <Link href="/" className={`flex items-center gap-2 ${focus} rounded-full`}>
-            <span className="h-2 w-2 rounded-full bg-[var(--rw-accent)]" aria-hidden />
-            <span className="text-base font-semibold tracking-tight">ReWorth</span>
+            <BrandMark size={28} nameClassName="text-base font-semibold tracking-tight" priority />
           </Link>
 
           <nav
@@ -508,7 +508,7 @@ export function LandingPage() {
               Login
             </Link>
             <Link
-              href="/onboarding"
+              href="/login?mode=signup"
               className={`hidden min-h-10 items-center rounded-full bg-[var(--rw-accent)] px-4 text-sm font-medium text-white hover:bg-[var(--rw-accent-hover)] lg:inline-flex ${focus}`}
             >
               Get started
@@ -559,7 +559,7 @@ export function LandingPage() {
                   Login
                 </Link>
                 <Link
-                  href="/onboarding"
+                  href="/login?mode=signup"
                   className={`inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-white/80 px-2.5 text-[13px] font-medium hover:bg-white/10 sm:px-3 sm:text-sm ${focus}`}
                 >
                   Create account
@@ -568,7 +568,7 @@ export function LandingPage() {
               </div>
               <div className="mt-8 hidden flex-wrap items-center justify-center gap-3 lg:flex">
                 <Link
-                  href="/onboarding"
+                  href="/login?mode=signup"
                   className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--rw-accent)] px-5 text-sm font-medium text-white hover:bg-[var(--rw-accent-hover)] ${focus}`}
                 >
                   Get started free
@@ -687,7 +687,7 @@ export function LandingPage() {
                           {mode.id === "swap" ? (
                             <div className="mt-3 flex flex-wrap gap-2">
                               <Link
-                                href="/onboarding"
+                                href="/login?mode=signup"
                                 className={`inline-flex min-h-9 items-center rounded-full bg-[var(--rw-accent)] px-3 text-xs font-medium text-white hover:bg-[var(--rw-accent-hover)] ${focus}`}
                               >
                                 Balanced Swap Matcher
@@ -739,7 +739,7 @@ export function LandingPage() {
               </h2>
             </div>
             <Link
-              href="/onboarding"
+              href="/login?mode=signup"
               className={`shrink-0 text-sm font-medium text-[var(--rw-accent)] lg:hidden ${focus} rounded-sm`}
             >
               View all
@@ -854,7 +854,7 @@ export function LandingPage() {
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
               <Link
-                href="/onboarding"
+                href="/login?mode=signup"
                 className={`inline-flex min-h-11 items-center rounded-full bg-white px-5 text-sm font-medium text-[var(--rw-navy)] hover:bg-[var(--rw-bg)] ${focus}`}
               >
                 Create an Account
@@ -899,7 +899,7 @@ export function LandingPage() {
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-8 py-4 text-xs text-[var(--rw-ink-muted)]">
               <p>© 2026 ReWorth. All rights reserved.</p>
               <p className="flex gap-4">
-                <Link href="/login" className={focus}>
+                <Link href="/terms" className={focus}>
                   Terms of Service
                 </Link>
                 <Link href="/login" className={focus}>
@@ -938,7 +938,7 @@ export function LandingPage() {
             Login
           </Link>
           <Link
-            href="/onboarding"
+            href="/login?mode=signup"
             className={`inline-flex min-h-11 items-center rounded-full bg-[var(--rw-accent)] px-5 text-sm font-medium text-white hover:bg-[var(--rw-accent-hover)] ${focus}`}
           >
             Start Trading

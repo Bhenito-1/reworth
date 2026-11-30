@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -340,8 +341,7 @@ export default function AccountPage() {
             href="/"
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={brandPublic.logo} alt="ReWorth" className="h-8 w-auto" />
+            <BrandMark priority />
           </Link>
           <h1 className="text-sm font-medium text-[var(--rw-ink-muted)]">
             Account

@@ -5,7 +5,13 @@ import { mockAddressesService } from '../test/addresses.mock';
 import { OrdersService } from '../orders/orders.service';
 import { GiveawayClaimsService } from './giveaway-claims.service';
 import { SwapExpiryScheduler } from './swap-expiry.scheduler';
+import { SwapDeliveryQuotesService } from './swap-delivery-quotes.service';
 import { SwapProposalsService } from './swap-proposals.service';
+
+/** Real quote service without the pricing add-on: uses the built-in distance-based fallback. */
+function swapQuotesStub(): SwapDeliveryQuotesService {
+  return new SwapDeliveryQuotesService({} as never);
+}
 
 function configStub(overrides: Record<string, string> = {}): ConfigService {
   const map: Record<string, string> = {
@@ -134,6 +140,7 @@ describe('Swap and give-away', () => {
       const proposals = new SwapProposalsService(
         proposalPrisma as never,
         configStub(),
+        swapQuotesStub(),
         notifications as never,
       );
 
@@ -289,6 +296,7 @@ describe('Swap and give-away', () => {
       const service = new SwapProposalsService(
         prisma as never,
         configStub(),
+        swapQuotesStub(),
         notifications as never,
       );
 
@@ -344,6 +352,7 @@ describe('Swap and give-away', () => {
       const service = new SwapProposalsService(
         prisma as never,
         configStub(),
+        swapQuotesStub(),
         notifications as never,
       );
 
@@ -394,6 +403,7 @@ describe('Swap and give-away', () => {
       const service = new SwapProposalsService(
         prisma as never,
         configStub(),
+        swapQuotesStub(),
         notifications as never,
       );
       const result = await service.counter('prop-1', 'seller-1', {});
@@ -661,6 +671,7 @@ describe('Swap and give-away', () => {
       const service = new SwapProposalsService(
         prisma as never,
         configStub(),
+        swapQuotesStub(),
         notifications as never,
       );
       await expect(service.accept('prop-1', 'seller-1')).rejects.toBeInstanceOf(

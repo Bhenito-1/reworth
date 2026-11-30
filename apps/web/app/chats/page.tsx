@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -168,7 +169,9 @@ export default function ChatsPage() {
         onRefresh={() => load({ soft: true })}
       >
         <header className="mb-6">
-          <p className="text-sm font-medium text-[var(--rw-accent)]">ReWorth</p>
+          <p className="text-sm font-medium text-[var(--rw-accent)]">
+            <BrandMark size={20} nameClassName="" />
+          </p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Chats</h1>
           <p className="mt-1 text-sm text-[var(--rw-ink-muted)]">
             Offers and messages with buyers and sellers.

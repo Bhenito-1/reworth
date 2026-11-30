@@ -226,6 +226,7 @@ export function isPublicAuthPath(pathname: string): boolean {
     return true;
   }
   if (pathname === "/support" || pathname.startsWith("/support/")) return true;
+  if (pathname === "/terms" || pathname.startsWith("/terms/")) return true;
   return false;
 }
 

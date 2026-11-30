@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** The phone-or-email chooser was removed. Registration is email only. */
+/** The phone-or-email chooser was removed. Sign-up lives on the login page. */
 export default function OnboardingMethodPage() {
-  redirect("/onboarding/email");
+  redirect("/login?mode=signup");
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "../../lib/api";
@@ -240,6 +241,7 @@ export default function DriverRunsPage() {
   return (
     <div className="min-h-[100dvh] bg-[var(--rw-bg)] text-[var(--rw-ink)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-4 py-3">
+        <BrandMark size={36} withName={false} priority />
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--rw-ink-muted)]">
             ReWorth
