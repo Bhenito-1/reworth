@@ -31,6 +31,10 @@ describe('UsersService privacy', () => {
         findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn(),
       },
+      sellerPayoutAccount: { deleteMany: jest.fn() },
+      verification: { deleteMany: jest.fn() },
+      cartItem: { deleteMany: jest.fn() },
+      webPushSubscription: { deleteMany: jest.fn() },
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
           user: { update: jest.fn() },
@@ -40,6 +44,10 @@ describe('UsersService privacy', () => {
           addressDisclosure: { updateMany: jest.fn() },
           refreshToken: { updateMany: jest.fn() },
           device: { updateMany: jest.fn() },
+          sellerPayoutAccount: { deleteMany: jest.fn() },
+          verification: { deleteMany: jest.fn() },
+          cartItem: { deleteMany: jest.fn() },
+          webPushSubscription: { deleteMany: jest.fn() },
         };
         return fn(tx);
       }),

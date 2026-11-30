@@ -23,6 +23,7 @@ import {
 import { getRegion, listRegions, type RegionCity } from "../../lib/region";
 import { saveMyDeliveryAddress } from "../../lib/delivery-address";
 import type { DeviceRow, MeResponse } from "../../lib/types";
+import { DeleteAccountConfirmModal } from "../../components/DeleteAccountConfirmModal";
 
 const ACCOUNT_LINKS: {
   href: string;
@@ -42,6 +43,12 @@ const ACCOUNT_LINKS: {
   { href: "/orders", label: "Orders", icon: "actionBuy" },
   { href: "/room-scan", label: "Room scan", icon: "actionSave" },
 ];
+
+const moduleLinkClass =
+  "flex min-w-0 items-center gap-2.5 rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-2.5 text-sm font-medium leading-tight text-[var(--rw-ink)] shadow-[0_1px_2px_rgba(15,12,8,0.04)] transition-all duration-200 hover:border-[var(--rw-accent)]/70 hover:bg-[var(--rw-bg)] hover:shadow-[0_2px_8px_rgba(15,12,8,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)] active:scale-[0.99]";
+
+const formPrimaryBtnClass =
+  "self-start min-w-[8.5rem] px-4 font-medium shadow-[0_1px_2px_rgba(15,12,8,0.08)]";
 
 function VerificationBadges({
   levels,
@@ -102,10 +109,10 @@ export default function AccountPage() {
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [deliveryLine1, setDeliveryLine1] = useState("");
   const [deliveryArea, setDeliveryArea] = useState("");
-  const [deliveryCity, setDeliveryCity] = useState("Lagos");
   const [deliverySaveOk, setDeliverySaveOk] = useState(false);
   const [deliverySaveError, setDeliverySaveError] = useState<string | null>(null);
   const [deliverySaving, setDeliverySaving] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const load = useCallback(async () => {
     const token = getAccessToken();
@@ -127,13 +134,12 @@ export default function AccountPage() {
       if (d) {
         setDeliveryLine1(d.line1);
         setDeliveryArea(d.community);
-        setDeliveryCity(d.city);
       }
       setPayout(payoutSetup.account);
       setDisplayName(profile.profile?.displayName ?? "");
       const pref = profile.profile?.preferredCommunity?.trim() ?? "";
       setCommunity(pref);
-      setDevices(deviceRes.devices);
+      setDevices(deviceRes.devices.slice(0, 1));
       setCities(regions);
       let matched = "";
       for (const region of regions) {
@@ -147,7 +153,8 @@ export default function AccountPage() {
           break;
         }
       }
-      setCity(matched || regions[0]?.key || "");
+      setCity(matched || regions[0]?.key || "lagos");
+      if (regions.length > 0 && pref && !matched) setCommunity("");
     } catch (err) {
       setLoadError(
         err instanceof ApiError ? err.message : "Could not load account.",
@@ -189,6 +196,12 @@ export default function AccountPage() {
   const areaChanged =
     community.trim().length > 0 && community.trim() !== savedCommunity;
   const profileDirty = displayName.trim() !== savedName || areaChanged;
+
+  const savedDeliveryLine1 = (me?.deliveryAddress?.line1 ?? "").trim();
+  const savedDeliveryArea = (me?.deliveryAddress?.community ?? "").trim();
+  const deliveryDirty =
+    deliveryLine1.trim() !== savedDeliveryLine1 ||
+    deliveryArea.trim() !== savedDeliveryArea;
 
   async function onVerifyNin(e: FormEvent) {
     e.preventDefault();
@@ -236,7 +249,8 @@ export default function AccountPage() {
     setDeliverySaveOk(false);
     const token = getAccessToken();
     if (!token) return;
-  if (!deliveryLine1.trim() || !deliveryArea.trim()) {
+    if (!deliveryDirty) return;
+    if (!deliveryLine1.trim() || !deliveryArea.trim()) {
       setDeliverySaveError("Street and area are required");
       return;
     }
@@ -244,7 +258,7 @@ export default function AccountPage() {
     try {
       const saved = await saveMyDeliveryAddress(token, {
         line1: deliveryLine1.trim(),
-        city: deliveryCity.trim() || "Lagos",
+        city: "Lagos",
         community: deliveryArea.trim(),
       });
       setMe((m) => (m ? { ...m, deliveryAddress: saved } : m));
@@ -300,25 +314,17 @@ export default function AccountPage() {
     signOutAndGoLanding({ refreshToken: getRefreshToken() });
   }
 
-  async function requestDelete() {
+  async function confirmDeleteAccount() {
     const token = getAccessToken();
     if (!token) return;
-    if (
-      !window.confirm(
-        "Request account deletion? This signs you out and queues deletion.",
-      )
-    ) {
-      return;
-    }
     setBusyAction("delete");
     try {
       await apiFetch("/me/delete-request", { method: "POST", token });
+      setDeleteModalOpen(false);
       forceLandingRedirect();
     } catch (err) {
       setSaveError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not request deletion.",
+        err instanceof ApiError ? err.message : "Could not delete account.",
       );
       setBusyAction(null);
     }
@@ -399,13 +405,13 @@ export default function AccountPage() {
             </section>
 
             <nav
-              className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+              className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
               aria-label="Account modules"
             >
               {me.isDeliveryDriver ? (
                 <Link
                   href="/driver"
-                  className="flex min-w-0 items-center gap-2 rounded-[var(--rw-radius-lg)] border border-[var(--rw-accent)] bg-[var(--rw-bg-elevated)] px-3 py-3 text-sm font-semibold leading-tight text-[var(--rw-ink)]"
+                  className={`${moduleLinkClass} border-[var(--rw-accent)] bg-[var(--rw-accent)]/5`}
                 >
                   <span className="min-w-0">Driver runs</span>
                 </Link>
@@ -414,13 +420,13 @@ export default function AccountPage() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="flex min-w-0 items-center gap-2 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-3 text-sm font-semibold leading-tight text-[var(--rw-ink)] transition hover:border-[var(--rw-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
+                  className={moduleLinkClass}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={brandPublic[item.icon]}
                     alt=""
-                    className="h-7 w-7 shrink-0 object-contain"
+                    className="h-6 w-6 shrink-0 object-contain opacity-90"
                   />
                   <span className="min-w-0">{item.label}</span>
                 </Link>
@@ -452,12 +458,17 @@ export default function AccountPage() {
                   disabled={deliverySaving}
                   required
                 />
-                <Input
-                  label="City"
-                  value={deliveryCity}
-                  onChange={(e) => setDeliveryCity(e.target.value)}
-                  disabled={deliverySaving}
-                />
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  City
+                  <select
+                    className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
+                    value="Lagos"
+                    onChange={() => undefined}
+                    disabled={deliverySaving}
+                  >
+                    <option value="Lagos">Lagos</option>
+                  </select>
+                </label>
                 {deliverySaveOk ? (
                   <p className="text-sm text-[var(--rw-success)]">Address saved.</p>
                 ) : null}
@@ -466,7 +477,14 @@ export default function AccountPage() {
                     {deliverySaveError}
                   </p>
                 ) : null}
-                <Button type="submit" variant="primary" disabled={deliverySaving}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  className={formPrimaryBtnClass}
+                  disabled={deliverySaving || !deliveryDirty}
+                  aria-busy={deliverySaving}
+                >
                   {deliverySaving ? "Saving…" : "Save delivery address"}
                 </Button>
               </form>
@@ -550,6 +568,8 @@ export default function AccountPage() {
                 <Button
                   type="submit"
                   variant="primary"
+                  size="sm"
+                  className={formPrimaryBtnClass}
                   disabled={saving || !profileDirty}
                   aria-busy={saving}
                 >
@@ -596,6 +616,8 @@ export default function AccountPage() {
                     <Button
                       type="submit"
                       variant="primary"
+                      size="sm"
+                      className={formPrimaryBtnClass}
                       disabled={verifyBusy || nin.length !== 11}
                       aria-busy={verifyBusy}
                     >
@@ -656,51 +678,59 @@ export default function AccountPage() {
                   description="Devices appear here after you sign in."
                 />
               ) : (
-                <ul className="divide-y divide-[var(--rw-border)] rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)]">
-                  {devices.map((d) => (
-                    <li
-                      key={d.id}
-                      className="flex flex-col gap-0.5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div>
-                        <p className="font-medium">{d.name}</p>
-                        <p className="text-sm text-[var(--rw-ink-muted)]">
-                          {d.platform} · last seen{" "}
-                          {new Date(d.lastSeenAt).toLocaleString("en-NG")}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <div className="rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-5 py-4">
+                  <p className="font-medium">{devices[0].name}</p>
+                  <p className="text-sm text-[var(--rw-ink-muted)]">
+                    {devices[0].platform} · last seen{" "}
+                    {new Date(devices[0].lastSeenAt).toLocaleString("en-NG")}
+                  </p>
+                </div>
               )}
             </section>
 
             <section
-              aria-labelledby="danger-heading"
-              className="flex flex-col gap-3 border-t border-[var(--rw-border)] pt-8"
+              aria-labelledby="session-heading"
+              className="rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5 shadow-[0_1px_2px_rgba(15,12,8,0.04)]"
             >
-              <h2 id="danger-heading" className="sr-only">
-                Session and account
+              <h2
+                id="session-heading"
+                className="text-base font-semibold tracking-tight"
+              >
+                Session
               </h2>
-              <Button
-                variant="secondary"
-                onClick={() => void signOut()}
-                disabled={busyAction !== null}
-                aria-busy={busyAction === "logout"}
-              >
-                {busyAction === "logout" ? "Signing out…" : "Sign out"}
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => void requestDelete()}
-                disabled={busyAction !== null}
-                aria-busy={busyAction === "delete"}
-              >
-                {busyAction === "delete"
-                  ? "Requesting…"
-                  : "Request account deletion"}
-              </Button>
+              <p className="mt-1 text-sm text-[var(--rw-ink-muted)]">
+                Sign out on this device or permanently remove your account.
+              </p>
+              <div className="mt-5 flex flex-col gap-3">
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  className="w-full border border-[var(--rw-accent)]/50 !bg-white font-medium text-[var(--rw-accent)] shadow-sm transition-all duration-200 hover:-translate-y-px hover:border-[var(--rw-accent)] hover:!bg-white hover:shadow-[0_4px_14px_rgba(217,106,50,0.12)] active:translate-y-0 active:scale-[0.99] focus-visible:ring-[var(--rw-accent)]"
+                  onClick={() => void signOut()}
+                  disabled={busyAction !== null}
+                  aria-busy={busyAction === "logout"}
+                >
+                  {busyAction === "logout" ? "Signing out…" : "Sign out"}
+                </Button>
+                <Button
+                  variant="danger"
+                  size="lg"
+                  className="w-full font-medium"
+                  onClick={() => setDeleteModalOpen(true)}
+                  disabled={busyAction !== null}
+                >
+                  Delete account
+                </Button>
+              </div>
             </section>
+            <DeleteAccountConfirmModal
+              open={deleteModalOpen}
+              busy={busyAction === "delete"}
+              onClose={() => {
+                if (busyAction !== "delete") setDeleteModalOpen(false);
+              }}
+              onConfirm={() => void confirmDeleteAccount()}
+            />
           </div>
         ) : null}
       </div>

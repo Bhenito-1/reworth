@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Skeleton, Toast } from "@reworth/ui-web";
 import { ApiError, apiFetch } from "../../../lib/api";
-import { getAccessToken } from "../../../lib/auth";
+import { forceLandingRedirect, getAccessToken } from "../../../lib/auth";
+import { DeleteAccountConfirmModal } from "../../../components/DeleteAccountConfirmModal";
 
 type ConsentChannel = "MARKETING" | "EMAIL";
 
@@ -28,6 +29,7 @@ const CHANNEL_COPY: Record<ConsentChannel, { label: string; hint: string }> = {
 
 export default function PrivacySettingsPage() {
   const router = useRouter();
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [consents, setConsents] = useState<ConsentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -113,24 +115,19 @@ export default function PrivacySettingsPage() {
     }
   }
 
-  async function deleteAccount() {
-    const ok = window.confirm(
-      "Permanently delete your ReWorth account? Orders are retained in anonymised form.",
-    );
-    if (!ok) return;
+  async function confirmDeleteAccount() {
     const token = getAccessToken();
     if (!token) return;
     setDeleting(true);
     try {
       await apiFetch("/me/delete-request", { method: "POST", token });
-      setToast({ message: "Account deleted", tone: "success" });
-      router.replace("/");
+      setDeleteModalOpen(false);
+      forceLandingRedirect();
     } catch (err) {
       setToast({
         message: err instanceof ApiError ? err.message : "Delete failed",
         tone: "error",
       });
-    } finally {
       setDeleting(false);
     }
   }
@@ -203,13 +200,22 @@ export default function PrivacySettingsPage() {
           <Button
             type="button"
             variant="ghost"
-            onClick={() => void deleteAccount()}
+            onClick={() => setDeleteModalOpen(true)}
             disabled={deleting}
           >
-            {deleting ? "Deleting…" : "Delete account"}
+            Delete account
           </Button>
         </div>
       </section>
+
+      <DeleteAccountConfirmModal
+        open={deleteModalOpen}
+        busy={deleting}
+        onClose={() => {
+          if (!deleting) setDeleteModalOpen(false);
+        }}
+        onConfirm={() => void confirmDeleteAccount()}
+      />
 
       {toast ? (
         <Toast
