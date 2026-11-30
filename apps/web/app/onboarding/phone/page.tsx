@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Phone signup was removed. Registration is email only. */
+/** Phone signup was removed. Sign-up lives on the login page (Quick Onboard). */
 export default function OnboardingPhonePage() {
-  redirect("/onboarding/email");
+  redirect("/login?mode=signup");
 }

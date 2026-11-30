@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { BackLink } from "../../components/BackLink";
@@ -109,7 +110,7 @@ export default function ManagedPickupPage() {
       <div className="relative z-10 mx-auto max-w-2xl px-4 pb-20 pt-6 sm:px-6">
         <header className="mb-8 flex items-center justify-between gap-4">
           <BackLink href="/account" />
-          <span className="text-xl font-semibold tracking-tight">ReWorth</span>
+          <BrandMark />
         </header>
 
         <h1 className="text-2xl font-semibold tracking-tight">

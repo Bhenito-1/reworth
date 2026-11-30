@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** OTP signup was removed. Registration is email only. */
+/** OTP signup was removed. Sign-up lives on the login page (Quick Onboard). */
 export default function OnboardingOtpPage() {
-  redirect("/onboarding/email");
+  redirect("/login?mode=signup");
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { BackLink } from "../../../../components/BackLink";
@@ -53,7 +54,7 @@ export default function ShareableBundlePage() {
       <div className="relative z-10 mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6">
         <header className="mb-8 flex items-center justify-between gap-4">
           <BackLink href="/ask" />
-          <span className="text-xl font-semibold tracking-tight">ReWorth</span>
+          <BrandMark />
         </header>
 
         {loading ? (

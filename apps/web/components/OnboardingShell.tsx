@@ -1,6 +1,6 @@
+import { BrandMark } from "@/components/BrandMark";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { brandPublic } from "../lib/brand";
 
 type OnboardingShellProps = {
   children: ReactNode;
@@ -39,12 +39,7 @@ export function OnboardingShell({
             href="/"
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={brandPublic.logo}
-              alt="ReWorth"
-              className="h-8 w-auto"
-            />
+            <BrandMark priority />
           </Link>
           {step !== undefined ? (
             <p

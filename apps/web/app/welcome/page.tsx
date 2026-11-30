@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/BrandMark";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -36,13 +37,13 @@ export default function WelcomePage() {
 
         <nav className="welcome-nav">
           <Link href="/welcome" className="welcome-nav-brand">
-            ReWorth
+            <BrandMark size={32} nameClassName="" onDark priority />
           </Link>
           <div className="welcome-nav-actions">
             <Link href="/" className="welcome-link-quiet">
               Browse
             </Link>
-            <Link href="/onboarding" className="welcome-btn-secondary">
+            <Link href="/login" className="welcome-btn-secondary">
               Sign in
             </Link>
           </div>
@@ -58,7 +59,7 @@ export default function WelcomePage() {
             Victoria Island, and nearby estates.
           </p>
           <div className="welcome-cta welcome-anim-4">
-            <Link href="/onboarding" className="welcome-btn-primary">
+            <Link href="/login?mode=signup" className="welcome-btn-primary">
               Get started
             </Link>
             <Link href="/sell" className="welcome-btn-ghost">
@@ -184,7 +185,7 @@ export default function WelcomePage() {
             favourite find.
           </p>
           <div className="welcome-cta">
-            <Link href="/onboarding" className="welcome-btn-primary">
+            <Link href="/login?mode=signup" className="welcome-btn-primary">
               Create your account
             </Link>
             <Link href="/sell" className="welcome-btn-ghost welcome-btn-ghost-on-navy">
@@ -199,7 +200,7 @@ export default function WelcomePage() {
         <nav aria-label="Footer">
           <Link href="/">Marketplace</Link>
           <Link href="/ask">Ask ReWorth</Link>
-          <Link href="/onboarding">Sign in</Link>
+          <Link href="/login">Sign in</Link>
         </nav>
       </footer>
     </div>

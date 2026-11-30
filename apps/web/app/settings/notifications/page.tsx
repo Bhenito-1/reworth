@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, EmptyState, Modal, Skeleton, Toast } from "@reworth/ui-web";
@@ -303,7 +304,7 @@ export default function NotificationSettingsPage() {
       <div className="relative z-10 mx-auto max-w-2xl px-4 pb-24 pt-6 sm:px-8">
         <header className="mb-6 flex items-center justify-between gap-4">
           <BackLink href="/notifications" />
-          <span className="text-xl font-semibold tracking-tight">ReWorth</span>
+          <BrandMark />
         </header>
 
         <h1 className="text-2xl font-semibold tracking-tight">

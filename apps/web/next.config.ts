@@ -45,7 +45,14 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
-  transpilePackages: ["@reworth/ui-web", "@reworth/shared"],
+  transpilePackages: [
+    "@reworth/ui-web",
+    "@reworth/shared",
+    "antd",
+    "@ant-design/nextjs-registry",
+    "@ant-design/icons",
+    "@ant-design/cssinjs",
+  ],
   reactStrictMode: true,
   async headers() {
     return [

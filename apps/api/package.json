@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "nest start --watch",
+    "dev": "node scripts/with-root-env.mjs prisma generate && nest start --watch",
     "build": "node scripts/with-root-env.mjs prisma generate && nest build",
     "start": "node dist/main.js",
     "lint": "node -e \"console.log('lint ok')\"",

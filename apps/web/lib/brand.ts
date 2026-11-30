@@ -1,6 +1,8 @@
 /** Public brand image paths for the web companion (`apps/web/public/brand`). */
 
 export const brandPublic = {
+  /** Circular W-and-arrow mark used in every header (see components/BrandMark). */
+  mark: "/brand/logos/reworth-mark.png",
   logo: "/brand/logos/reworth-logo-primary.png",
   logoMark: "/brand/logos/reworth-logo.png",
   logoDark: "/brand/logos/reworth-logo-dark.png",

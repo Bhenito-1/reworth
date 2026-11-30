@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/BrandMark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -393,7 +394,7 @@ export function AppNav() {
       <div className="flex items-center justify-between px-5 pb-2 pt-5">
         <div>
           <p className="text-lg font-semibold tracking-tight text-[var(--rw-ink)]">
-            ReWorth
+            <BrandMark size={32} nameClassName="" />
           </p>
           <p className="text-xs text-[var(--rw-ink-muted)]">Buy, sell, swap</p>
         </div>
@@ -484,7 +485,7 @@ export function AppNav() {
             aria-current={pathname === "/" ? "page" : undefined}
             className="shrink-0 rounded-full px-3 py-1.5 text-base font-semibold tracking-tight text-[var(--rw-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
           >
-            ReWorth
+            <BrandMark size={28} nameClassName="" priority />
           </Link>
           <nav aria-label="Primary" className="flex min-w-0 flex-1 justify-center">
             <ul className="flex items-center gap-1">
@@ -577,7 +578,9 @@ export function AppNav() {
           <span className="block h-0.5 w-5 bg-[var(--rw-ink)]" />
           <span className="block h-0.5 w-5 bg-[var(--rw-ink)]" />
         </button>
-        <p className="text-base font-semibold tracking-tight">ReWorth</p>
+        <p className="text-base font-semibold tracking-tight">
+          <BrandMark size={28} nameClassName="" priority />
+        </p>
         <NotificationBell count={unreadNotifications} />
       </div>
 

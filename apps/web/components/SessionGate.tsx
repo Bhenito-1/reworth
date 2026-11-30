@@ -177,6 +177,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const hideNav =
     !authed ||
     pathname.startsWith("/login") ||
+    pathname.startsWith("/terms") ||
     pathname.startsWith("/onboarding") ||
     pathname.startsWith("/driver");
 
