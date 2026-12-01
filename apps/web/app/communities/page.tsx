@@ -13,6 +13,8 @@ import {
   type EstateCommunity,
 } from "../../lib/estate-communities";
 
+const NEARBY_PREVIEW_COUNT = 5;
+
 export default function CommunitiesPage() {
   const router = useRouter();
   const [items, setItems] = useState<EstateCommunity[]>([]);
@@ -21,6 +23,7 @@ export default function CommunitiesPage() {
   const [inviteCode, setInviteCode] = useState("");
   const [redeemBusy, setRedeemBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [showAllNearby, setShowAllNearby] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -142,33 +145,51 @@ export default function CommunitiesPage() {
               No communities listed yet.
             </p>
           ) : (
-            <ul className="mt-4 divide-y divide-[var(--rw-border)] rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)]">
-              {items.map((c) => (
-                <li key={c.id}>
-                  <Link
-                    href={`/communities/${c.slug}`}
-                    className="flex flex-col gap-1 px-4 py-4 hover:bg-[var(--rw-accent-muted)]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)] sm:flex-row sm:items-center sm:justify-between"
+            <>
+              <ul className="mt-4 divide-y divide-[var(--rw-border)] rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)]">
+                {(showAllNearby
+                  ? items
+                  : items.slice(0, NEARBY_PREVIEW_COUNT)
+                ).map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      href={`/communities/${c.slug}`}
+                      className="flex flex-col gap-1 px-4 py-4 hover:bg-[var(--rw-accent-muted)]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)] sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <p className="font-semibold">
+                          {c.name}
+                          {c.verified ? (
+                            <span className="ml-2 text-xs font-medium text-[var(--rw-accent)]">
+                              Verified
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="text-sm text-[var(--rw-ink-muted)]">
+                          {sentenceCaseLabel(c.type)} ·{" "}
+                          {sentenceCaseLabel(c.privacy)}
+                        </p>
+                      </div>
+                      <span className="text-sm font-medium text-[var(--rw-accent)]">
+                        View →
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {items.length > NEARBY_PREVIEW_COUNT && !showAllNearby ? (
+                <div className="mt-3 flex justify-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowAllNearby(true)}
                   >
-                    <div>
-                      <p className="font-semibold">
-                        {c.name}
-                        {c.verified ? (
-                          <span className="ml-2 text-xs font-medium text-[var(--rw-accent)]">
-                            Verified
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="text-sm text-[var(--rw-ink-muted)]">
-                        {sentenceCaseLabel(c.type)} · {sentenceCaseLabel(c.privacy)}
-                      </p>
-                    </div>
-                    <span className="text-sm font-medium text-[var(--rw-accent)]">
-                      View →
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                    Show more
+                  </Button>
+                </div>
+              ) : null}
+            </>
           )}
         </section>
       </div>
