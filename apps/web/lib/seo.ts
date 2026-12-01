@@ -37,7 +37,7 @@ export const SITE_DESCRIPTION =
 
 /** 1200×630, ~120 KB — small enough for WhatsApp to show it. */
 export const DEFAULT_OG_IMAGE = {
-  url: "/brand/og/reworth-og.jpg",
+  url: "/brand/og/reworth-og-v2.jpg",
   width: 1200,
   height: 630,
   alt: "ReWorth — Lagos, your unused things are worth something. Buy, sell, swap or gift.",
