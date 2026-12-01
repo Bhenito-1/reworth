@@ -4,6 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "@reworth/ui-web/tokens.css";
 import "./globals.css";
+import { previewMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "../lib/seo";
 import { SessionGate } from "../components/SessionGate";
 import { PwaManager } from "../components/PwaManager";
 import { PwaInstallBootstrap } from "../components/PwaInstallBootstrap";
@@ -20,8 +21,7 @@ export const metadata: Metadata = {
     default: "ReWorth",
     template: "%s · ReWorth",
   },
-  description:
-    "Lagos, your unused things are worth something. Sell locally with trust.",
+  description: SITE_DESCRIPTION,
   applicationName: "ReWorth",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
@@ -45,12 +45,12 @@ export const metadata: Metadata = {
       { url: "/brand/icons/app-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
-  openGraph: {
-    title: "ReWorth",
-    description: "Lagos, your unused things are worth something.",
-    siteName: "ReWorth",
-    images: [{ url: "/brand/landing-page.png" }],
-  },
+  // Link previews (WhatsApp, X, LinkedIn, iMessage, Slack…). Pages that set
+  // their own preview (e.g. listings) build it with previewMetadata() too.
+  ...previewMetadata({
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+  }),
 };
 
 export const viewport: Viewport = {
