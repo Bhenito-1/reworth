@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Button, Chip, EmptyState, Skeleton, Toast } from "@reworth/ui-web";
@@ -45,7 +51,20 @@ function sellerCatalogue(rails: HomeRail[]): HomeRail[] {
   return rails.filter((rail) => rail.id !== "my_listed_products");
 }
 
-const LAGOS_HOTSPOTS = areaChoices("lagos", FALLBACK_AREAS.lagos ?? []);
+function topHotspotLabelsFromRails(rails: HomeRail[]): { label: string }[] {
+  const counts = new Map<string, number>();
+  for (const rail of rails) {
+    for (const item of rail.items) {
+      const community = item.community?.trim();
+      if (!community) continue;
+      counts.set(community, (counts.get(community) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([label]) => ({ label }));
+}
 
 function widerRadius(current: DiscoveryLocation["radiusKm"]) {
   const order = RADIUS_OPTIONS.map((option) => option.value);
@@ -77,6 +96,7 @@ export function DiscoveryHomePage() {
   );
   const [swapOnly, setSwapOnly] = useState(false);
   const [rails, setRails] = useState<HomeRail[]>([]);
+  const [marketHotspots, setMarketHotspots] = useState<{ label: string }[]>([]);
   const [favourites, setFavourites] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<{
     message: string;
@@ -85,6 +105,19 @@ export function DiscoveryHomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [meId, setMeId] = useState<string | null>(() => getAccessTokenUserId());
+  const locationFilterRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!locationOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const root = locationFilterRef.current;
+      if (!root?.contains(event.target as Node)) {
+        setLocationOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [locationOpen]);
 
   useEffect(() => {
     const sync = () => setMeId(getAccessTokenUserId());
@@ -143,9 +176,25 @@ export function DiscoveryHomePage() {
     }
   }, []);
 
+  const loadMarketHotspots = useCallback(async () => {
+    try {
+      const token = getAccessToken();
+      const home = await fetchHome({}, token);
+      setMarketHotspots(
+        topHotspotLabelsFromRails(sellerCatalogue(home.rails ?? [])),
+      );
+    } catch {
+      /* keep last market-wide snapshot */
+    }
+  }, []);
+
   useEffect(() => {
     void load(loc);
   }, [loc, load]);
+
+  useEffect(() => {
+    void loadMarketHotspots();
+  }, [loadMarketHotspots]);
 
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
@@ -158,6 +207,13 @@ export function DiscoveryHomePage() {
 
   function updateLoc(next: DiscoveryLocation) {
     setLoc(next);
+  }
+
+  function clearLocationFilter() {
+    setLoc({ city: "", community: "", radiusKm: "all" });
+    setLocationOpen(false);
+    setDraftState("");
+    setDraftArea("");
   }
 
   function openLocation() {
@@ -224,7 +280,7 @@ export function DiscoveryHomePage() {
   }, [draftState]);
 
   const locationLabel = loc.community
-    ? `${loc.community}, ${loc.city || "selected state"} · Change`
+    ? [loc.community, loc.city].filter(Boolean).join(", ")
     : "Filter items by location";
 
   async function toggleFavourite(listing: { id: string }) {
@@ -336,12 +392,20 @@ export function DiscoveryHomePage() {
       : loc.radiusKm === "all"
         ? "Looking across Lagos?"
         : `Looking within ${loc.radiusKm} km?`;
+  const proximityBlurb = loc.community
+    ? `Showing listings around ${loc.community}. Widen the radius if this street is quiet.`
+    : loc.radiusKm === "all"
+      ? "Select a particular radius to focus your search."
+      : "Widen the radius to see more of Lagos.";
 
   return (
     <main className="min-h-[100dvh] bg-[var(--rw-bg)] text-[var(--rw-ink)]">
       <PullToRefresh
         className="mx-auto max-w-6xl px-4 pb-16 pt-4 sm:px-6"
-        onRefresh={() => load(loc, { silent: true })}
+        onRefresh={() => {
+          void load(loc, { silent: true });
+          void loadMarketHotspots();
+        }}
       >
         <section className="pt-2">
           <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--rw-ink-muted)]">
@@ -415,18 +479,45 @@ export function DiscoveryHomePage() {
         </section>
 
         <section aria-label="Location" className="mt-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-wrap items-start gap-2">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => (locationOpen ? setLocationOpen(false) : openLocation())}
-              className="rounded-full border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-              aria-expanded={locationOpen}
-              aria-haspopup="dialog"
-            >
-              {locationLabel} ▾
-            </button>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <div ref={locationFilterRef} className="relative shrink-0">
+            <div className="inline-flex max-w-[min(100vw-6rem,26rem)] items-stretch overflow-hidden rounded-full border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] text-sm font-medium transition-[border-color,box-shadow] duration-200 focus-within:ring-2 focus-within:ring-[var(--rw-accent)]">
+              <button
+                type="button"
+                onClick={() =>
+                  locationOpen ? setLocationOpen(false) : openLocation()
+                }
+                className="min-w-0 flex-1 truncate px-3 py-1.5 text-left transition-colors duration-200 focus-visible:outline-none"
+                aria-expanded={locationOpen}
+                aria-haspopup="dialog"
+              >
+                {locationLabel} ▾
+              </button>
+              <div
+                className={[
+                  "flex items-stretch overflow-hidden transition-[max-width,opacity] duration-300 ease-out",
+                  loc.community
+                    ? "max-w-[5.5rem] opacity-100"
+                    : "max-w-0 opacity-0",
+                ].join(" ")}
+                aria-hidden={!loc.community}
+              >
+                <span
+                  className="my-2 w-px shrink-0 bg-[var(--rw-border)]"
+                  aria-hidden
+                />
+                <button
+                  type="button"
+                  onClick={clearLocationFilter}
+                  tabIndex={loc.community ? 0 : -1}
+                  className="shrink-0 whitespace-nowrap px-3 py-1.5 text-[var(--rw-ink-muted)] transition-colors duration-200 hover:text-[var(--rw-ink)] focus-visible:outline-none"
+                  aria-label="Clear location filter"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
             {locationOpen ? (
               <div
                 role="dialog"
@@ -436,32 +527,35 @@ export function DiscoveryHomePage() {
                 <p className="text-sm text-[var(--rw-ink-muted)]">
                   Choose an area in Lagos.
                 </p>
-                <p className="mt-3 text-sm font-semibold">State</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {(regions.length > 0
-                    ? regions
-                    : FALLBACK_STATES.map((item) => ({
-                        key: item.key,
-                        city: item.key,
-                        displayName: item.displayName,
-                      }))
-                  ).map((item) => {
-                    const key = item.city || item.key;
-                    const selected = draftState === key;
-                    return (
-                      <Chip
-                        key={key}
-                        selected={selected}
-                        onClick={() => {
-                          setDraftState(key);
-                          setDraftArea("");
-                        }}
-                      >
-                    {item.displayName}
-                    </Chip>
-                    );
-                  })}
-                </div>
+                <label className="mt-3 block text-sm font-semibold">
+                  State
+                  <select
+                    value={draftState}
+                    onChange={(e) => {
+                      setDraftState(e.target.value);
+                      setDraftArea("");
+                    }}
+                    className="mt-2 w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
+                    aria-label="State"
+                  >
+                    <option value="">Select a state</option>
+                    {(regions.length > 0
+                      ? regions
+                      : FALLBACK_STATES.map((item) => ({
+                          key: item.key,
+                          city: item.key,
+                          displayName: item.displayName,
+                        }))
+                    ).map((item) => {
+                      const key = item.city || item.key;
+                      return (
+                        <option key={key} value={key}>
+                          {item.displayName}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
                 {draftState ? (
                   <>
                     <p className="mt-3 text-sm font-semibold">Area</p>
@@ -470,17 +564,20 @@ export function DiscoveryHomePage() {
                         No areas are available for this state yet.
                       </p>
                     ) : (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <select
+                        size={5}
+                        value={draftArea}
+                        onChange={(e) => setDraftArea(e.target.value)}
+                        className="mt-2 w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
+                        aria-label="Area"
+                      >
+                        <option value="">Select an area</option>
                         {areaOptions.map((area) => (
-                          <Chip
-                            key={area.value}
-                            selected={draftArea === area.value}
-                            onClick={() => setDraftArea(area.value)}
-                          >
+                          <option key={area.value} value={area.value}>
                             {area.label}
-                          </Chip>
+                          </option>
                         ))}
-                      </div>
+                      </select>
                     )}
                   </>
                 ) : (
@@ -518,59 +615,50 @@ export function DiscoveryHomePage() {
                     type="button"
                     size="sm"
                     variant="secondary"
-                    onClick={() => {
-                      updateLoc({ ...loc, city: "", community: "" });
-                      setLocationOpen(false);
-                    }}
+                    onClick={clearLocationFilter}
                   >
                     Show all areas
                   </Button>
                 </div>
               </div>
             ) : null}
-          </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Radius">
-            <span className="self-center text-xs font-medium text-[var(--rw-ink-muted)]">
-              Radius
-            </span>
-            {RADIUS_OPTIONS.map((opt) => (
-              <Chip
-                key={String(opt.value)}
-                selected={loc.radiusKm === opt.value}
-                onClick={() => updateLoc({ ...loc, radiusKm: opt.value })}
+              </div>
+              <div
+                className="flex shrink-0 flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Radius"
               >
-                {opt.label}
-              </Chip>
-            ))}
-          </div>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-            <span className="mr-auto text-xs font-medium text-[var(--rw-ink-muted)] sm:mr-0">
-              Hotspots
-            </span>
-            {LAGOS_HOTSPOTS.map((area) => (
-              <button
-                key={area.value}
-                type="button"
-                aria-pressed={loc.community === area.value}
-                onClick={() =>
-                  updateLoc({
-                    ...loc,
-                    city: "Lagos",
-                    community: loc.community === area.value ? "" : area.value,
-                  })
-                }
-                className={[
-                  "rounded-full px-2.5 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]",
-                  loc.community === area.value
-                    ? "bg-[var(--rw-ink)] text-white"
-                    : "text-[var(--rw-ink-muted)] hover:text-[var(--rw-ink)]",
-                ].join(" ")}
-              >
-                {area.label}
-              </button>
-            ))}
-          </div>
+                <span className="text-xs font-medium text-[var(--rw-ink-muted)]">
+                  Radius
+                </span>
+                {RADIUS_OPTIONS.map((opt) => (
+                  <Chip
+                    key={String(opt.value)}
+                    selected={loc.radiusKm === opt.value}
+                    onClick={() => updateLoc({ ...loc, radiusKm: opt.value })}
+                  >
+                    {opt.label}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pl-3">
+              <span className="text-xs font-medium text-[var(--rw-ink-muted)]">
+                Hotspots
+              </span>
+              {marketHotspots.length === 0 ? (
+                <span className="text-xs text-[var(--rw-ink-muted)]">—</span>
+              ) : (
+                marketHotspots.map((area) => (
+                  <span
+                    key={area.label}
+                    className="rounded-full border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--rw-ink-muted)]"
+                  >
+                    {area.label}
+                  </span>
+                ))
+              )}
+            </div>
           </div>
         </section>
 
@@ -615,9 +703,7 @@ export function DiscoveryHomePage() {
               {proximityTitle}
             </h2>
             <p className="mt-2 text-sm leading-6 text-[var(--rw-ink-muted)]">
-              {loc.community
-                ? `Showing listings around ${loc.community}. Widen the radius if this street is quiet.`
-                : "Pick a hotspot or widen the radius to see more of Lagos. Home stays city-wide until you do."}
+              {proximityBlurb}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-4">
               {nextRadius !== loc.radiusKm ? (
