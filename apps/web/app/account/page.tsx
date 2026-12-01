@@ -12,7 +12,12 @@ import {
   getRefreshToken,
   signOutAndGoLanding,
 } from "../../lib/auth";
-import { areaChoices, FALLBACK_AREAS, type AreaChoice } from "../../lib/areas";
+import {
+  areaChoices,
+  FALLBACK_AREAS,
+  lagosPilotAreaChoices,
+  type AreaChoice,
+} from "../../lib/areas";
 import { brandPublic } from "../../lib/brand";
 import { verifyNin } from "../../lib/identity";
 import {
@@ -444,17 +449,31 @@ export default function AccountPage() {
                 onSubmit={onSaveDelivery}
                 className="flex flex-col gap-4 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-6"
               >
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  Area
+                  <select
+                    className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
+                    value={
+                      lagosPilotAreaChoices().some((a) => a.value === deliveryArea)
+                        ? deliveryArea
+                        : ""
+                    }
+                    onChange={(e) => setDeliveryArea(e.target.value)}
+                    disabled={deliverySaving}
+                    required
+                  >
+                    <option value="">Select an area</option>
+                    {lagosPilotAreaChoices().map((area) => (
+                      <option key={area.value} value={area.value}>
+                        {area.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <Input
                   label="Street / building"
                   value={deliveryLine1}
                   onChange={(e) => setDeliveryLine1(e.target.value)}
-                  disabled={deliverySaving}
-                  required
-                />
-                <Input
-                  label="Area"
-                  value={deliveryArea}
-                  onChange={(e) => setDeliveryArea(e.target.value)}
                   disabled={deliverySaving}
                   required
                 />

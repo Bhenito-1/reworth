@@ -208,12 +208,17 @@ export default function SellPage() {
 
   const [published, setPublished] = useState<PublicListing | null>(null);
 
-  useEffect(() => {
+  const loadCategories = useCallback(() => {
+    setCategoriesLoading(true);
     void fetchCategories()
       .then((items) => setCategoryTree(items))
       .catch(() => setCategoryTree([]))
       .finally(() => setCategoriesLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
 
   function categoryUnderParent(parent: CategoryNode, id: string) {
     if (id === parent.id) return true;
@@ -716,7 +721,9 @@ export default function SellPage() {
     ]).then(([setup, banks]) => {
       if (cancelled) return;
       setPayoutAccount(setup.account);
-      setPayoutBanks(banks);
+      setPayoutBanks(
+        [...banks].sort((a, b) => a.name.localeCompare(b.name)),
+      );
       setBankEditing(!setup.account);
     });
     return () => {
@@ -744,6 +751,15 @@ export default function SellPage() {
       return;
     }
     setBusy(true);
+    const bankName =
+      payoutBanks.find((bank) => bank.code === bankCode)?.name ?? bankCode;
+    console.log("[Where should we pay you] bank verification request", {
+      bankCode,
+      bankName,
+      accountNumberLast4: accountNumber.slice(-4),
+      firstName: legalFirst.trim(),
+      lastName: legalLast.trim(),
+    });
     try {
       const token = tokenOrThrow();
       const result = await verifyPayoutAccount(token, {
@@ -753,11 +769,23 @@ export default function SellPage() {
         middleName: legalMiddle.trim(),
         lastName: legalLast.trim(),
       });
+      console.log("[Where should we pay you] bank verification result", {
+        ok: result.ok,
+        verifiedAt: result.account.verifiedAt,
+        bankName: result.account.bankName,
+        accountNumberMasked: result.account.accountNumberMasked,
+        warning: result.warning,
+      });
       setPayoutAccount(result.account);
       setBankEditing(false);
       if (result.warning) setToast(result.warning);
       setStep("publish");
     } catch (err) {
+      console.log("[Where should we pay you] bank verification failed", {
+        bankCode,
+        bankName,
+        message: err instanceof ApiError ? err.message : String(err),
+      });
       setError(err instanceof ApiError ? err.message : "Could not save the account");
     } finally {
       setBusy(false);
@@ -1023,7 +1051,7 @@ export default function SellPage() {
                           label="Loading categories"
                         />
                       </>
-                    ) : allCategoryOptions.length > 0 ? (
+                    ) : (
                       <>
                         <p className="mb-2 text-sm font-medium">Category</p>
                         {featuredParents.length > 0 ? (
@@ -1051,10 +1079,12 @@ export default function SellPage() {
                         <select
                           id="sell-category-select"
                           value={categoryId || ""}
+                          disabled={allCategoryOptions.length === 0}
                           onChange={(e) => {
                             const id = e.target.value;
                             if (!id) {
                               setCategoryId("");
+                              setCategoryName("");
                               return;
                             }
                             const hit = allCategoryOptions.find(
@@ -1064,26 +1094,32 @@ export default function SellPage() {
                             setCategoryId(hit.id);
                             setCategoryName(hit.name);
                           }}
-                          className="w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
+                          className="w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)] disabled:opacity-60"
                         >
-                          <option value="">Choose a category</option>
+                          <option value="">
+                            {allCategoryOptions.length === 0
+                              ? "Categories unavailable"
+                              : "Choose a category"}
+                          </option>
                           {allCategoryOptions.map((item) => (
                             <option key={item.id} value={item.id}>
                               {item.name}
                             </option>
                           ))}
                         </select>
+                        {allCategoryOptions.length === 0 ? (
+                          <p className="mt-2 text-sm text-[var(--rw-ink-muted)]">
+                            Could not load categories.{" "}
+                            <button
+                              type="button"
+                              className="font-medium text-[var(--rw-accent)] underline"
+                              onClick={loadCategories}
+                            >
+                              Try again
+                            </button>
+                          </p>
+                        ) : null}
                       </>
-                    ) : (
-                      <Input
-                        label="Category"
-                        value={categoryName}
-                        placeholder="e.g. Phones, Furniture"
-                        onChange={(e) => {
-                          setCategoryId("");
-                          setCategoryName(e.target.value);
-                        }}
-                      />
                     )}
                   </div>
                   {(() => {
@@ -1367,28 +1403,6 @@ export default function SellPage() {
                   ))}
                 </select>
               </label>
-              {stateKey ? (
-                <div className="mt-8">
-                  <p className="text-sm font-medium">Area</p>
-                  {areaOptions.length === 0 ? (
-                    <p className="mt-2 text-sm text-[var(--rw-ink-muted)]">
-                      No areas are available for this state yet.
-                    </p>
-                  ) : (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {areaOptions.map((area) => (
-                        <Chip
-                          key={area.value}
-                          selected={community === area.value}
-                          onClick={() => setCommunity(area.value)}
-                        >
-                          {area.label}
-                        </Chip>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : null}
               {hasSavedAddressLine(savedPickup) ? (
                 <fieldset className="mt-8 space-y-2 text-sm">
                   <legend className="sr-only">Pickup address source</legend>
@@ -1422,8 +1436,42 @@ export default function SellPage() {
                   </label>
                 </fieldset>
               ) : null}
+              {stateKey ? (
+                <label className="mt-8 block text-sm font-medium">
+                  Area
+                  <select
+                    value={
+                      areaOptions.some((a) => a.value === community)
+                        ? community
+                        : ""
+                    }
+                    onChange={(e) => {
+                      setPickupMode("new");
+                      setCommunity(e.target.value);
+                    }}
+                    disabled={
+                      busy ||
+                      areaOptions.length === 0 ||
+                      (pickupMode === "saved" &&
+                        hasSavedAddressLine(savedPickup))
+                    }
+                    className="mt-2 w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)] disabled:opacity-60"
+                  >
+                    <option value="">
+                      {areaOptions.length === 0
+                        ? "No areas for this state"
+                        : "Select an area"}
+                    </option>
+                    {areaOptions.map((area) => (
+                      <option key={area.value} value={area.value}>
+                        {area.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               <Input
-                className="mt-8"
+                wrapperClassName="mt-6"
                 label="Street / building"
                 value={pickupAddress}
                 onChange={(e) => {

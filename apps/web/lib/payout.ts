@@ -1,3 +1,4 @@
+import { NIGERIAN_BANKS } from "@reworth/shared";
 import { apiFetch } from "./api";
 
 export type PayoutBank = { code: string; name: string };
@@ -18,14 +19,8 @@ export type VerifyPayoutResult = {
   warning?: string;
 };
 
-export const FALLBACK_BANKS: PayoutBank[] = [
-  { code: "058", name: "GTBank" },
-  { code: "044", name: "Access Bank" },
-  { code: "057", name: "Zenith Bank" },
-  { code: "033", name: "UBA" },
-  { code: "999992", name: "OPay" },
-  { code: "50211", name: "Kuda" },
-];
+/** Offline fallback when GET /sellers/banks fails (Paystack transfer-enabled list). */
+export const FALLBACK_BANKS: PayoutBank[] = [...NIGERIAN_BANKS];
 
 export function payoutDisplayName(account: {
   firstName: string;
