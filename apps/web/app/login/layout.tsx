@@ -1,17 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { previewMetadata } from "../../lib/seo";
-import { Plus_Jakarta_Sans } from "next/font/google";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { LoginAntdProvider } from "../../components/login/LoginAntdProvider";
+import "../fonts/plus-jakarta-sans.css";
 import "./login.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-});
 
 const loginDescription =
   "Sign in or join ReWorth in seconds — buy, sell, swap and gift preloved items safely across Lagos.";
@@ -28,7 +22,7 @@ export const metadata: Metadata = {
 
 export default function LoginLayout({ children }: { children: ReactNode }) {
   return (
-    <div className={`${plusJakarta.variable} ${plusJakarta.className}`}>
+    <div className="rw-font-jakarta">
       <AntdRegistry>
         <LoginAntdProvider>{children}</LoginAntdProvider>
       </AntdRegistry>

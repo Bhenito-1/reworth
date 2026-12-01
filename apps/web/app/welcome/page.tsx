@@ -3,17 +3,20 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { brandPublic } from "../../lib/brand";
+import { previewMetadata } from "../../lib/seo";
 import "./welcome.css";
 
 export const metadata: Metadata = {
   title: "ReWorth — Lagos, your unused things are worth something",
   description:
     "Buy, sell, swap, or give away locally in Lagos. Photograph an item and list it in about 60 seconds — with buyer protection and trusted meetups.",
-  openGraph: {
-    title: "ReWorth",
-    description: "Lagos, your unused things are worth something.",
-    images: [{ url: brandPublic.landingPage }],
-  },
+  // Share card (1200×630). The tall landing-page.png is too large for WhatsApp previews.
+  ...previewMetadata({
+    title: "ReWorth — Lagos, your unused things are worth something.",
+    description:
+      "Buy, sell, swap, or give away locally in Lagos. List an item in about 60 seconds — with buyer protection and trusted meetups.",
+    path: "/welcome",
+  }),
 };
 
 export default function WelcomePage() {

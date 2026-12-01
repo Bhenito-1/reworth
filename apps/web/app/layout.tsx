@@ -4,16 +4,20 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "@reworth/ui-web/tokens.css";
 import "./globals.css";
-import { previewMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "../lib/seo";
+import {
+  previewMetadata,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_ORIGIN,
+  SITE_TAGLINE,
+} from "../lib/seo";
 import { SessionGate } from "../components/SessionGate";
 import { PwaManager } from "../components/PwaManager";
 import { PwaInstallBootstrap } from "../components/PwaInstallBootstrap";
 
 const pwaEarlyBootstrap = `(function(){try{if(!("serviceWorker"in navigator))return;window.__rwDeferredInstall=window.__rwDeferredInstall===undefined?null:window.__rwDeferredInstall;if(!window.__rwPwaListenersInstalled){window.__rwPwaListenersInstalled=true;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__rwDeferredInstall=e;});window.addEventListener("appinstalled",function(){window.__rwDeferredInstall=null;try{localStorage.setItem("rw-pwa-installed","1");}catch(err){}});}navigator.serviceWorker.register("/sw.js",{scope:"/",updateViaCache:"none"}).catch(function(){});}catch(e){}})();`;
 
-const siteOrigin = (
-  process.env.NEXT_PUBLIC_WEB_URL?.trim() || "https://reworth.ng"
-).replace(/\/$/, "");
+const siteOrigin = SITE_ORIGIN;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),

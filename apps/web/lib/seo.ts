@@ -6,9 +6,25 @@ import type { Metadata } from "next";
 import { formatNgn } from "@reworth/shared";
 import type { PublicListing } from "./types";
 
-export const SITE_ORIGIN = (
-  process.env.NEXT_PUBLIC_WEB_URL?.trim() || "https://reworth.ng"
-).replace(/\/$/, "");
+/**
+ * Absolute site address used in link previews. Crawlers (WhatsApp, X…) need
+ * full URLs, so this must be the domain people actually share.
+ * Order: explicit NEXT_PUBLIC_WEB_URL → Vercel's production domain (custom
+ * domain when one is assigned) → this deployment's Vercel URL → reworth.com.ng.
+ */
+function resolveSiteOrigin(): string {
+  const explicit = process.env.NEXT_PUBLIC_WEB_URL?.trim();
+  if (explicit) return explicit;
+  const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (process.env.VERCEL_ENV === "production" && productionHost) {
+    return `https://${productionHost}`;
+  }
+  const deploymentHost = process.env.VERCEL_URL?.trim();
+  if (deploymentHost) return `https://${deploymentHost}`;
+  return "https://www.reworth.com.ng";
+}
+
+export const SITE_ORIGIN = resolveSiteOrigin().replace(/\/$/, "");
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1"

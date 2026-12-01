@@ -78,7 +78,7 @@ export async function listMyReferrals(
 export function referralShareUrl(code: string, origin?: string): string {
   const base =
     origin ??
-    (typeof window !== "undefined" ? window.location.origin : "https://reworth.ng");
+    (typeof window !== "undefined" ? window.location.origin : "https://www.reworth.com.ng");
   return `${base}/onboarding?ref=${encodeURIComponent(code)}`;
 }
 
