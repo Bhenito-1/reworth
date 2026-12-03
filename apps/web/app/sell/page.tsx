@@ -176,6 +176,7 @@ export default function SellPage() {
   const skipResumeHydrationRef = useRef(false);
   const allowWizardPersistRef = useRef(!resumeId);
   const bankLoadGenRef = useRef(0);
+  const resumeHydrationGenRef = useRef(0);
   const categoriesDraftRetryRef = useRef(false);
   const categoriesFetchGenRef = useRef(0);
 
@@ -377,19 +378,38 @@ export default function SellPage() {
   useEffect(() => {
     if (!ready || !resumeId) {
       skipResumeHydrationRef.current = false;
+      setHydratingDraft(false);
       return;
     }
-    if (skipResumeHydrationRef.current) return;
+    if (skipResumeHydrationRef.current) {
+      setHydratingDraft(false);
+      return;
+    }
     // Already working this draft in-session (e.g. photos just uploaded).
-    if (listingId === resumeId) return;
-    let cancelled = false;
+    if (listingId === resumeId) {
+      setHydratingDraft(false);
+      allowWizardPersistRef.current = true;
+      return;
+    }
+
+    const gen = ++resumeHydrationGenRef.current;
     setHydratingDraft(true);
+
+    const finishHydration = () => {
+      if (gen !== resumeHydrationGenRef.current) return;
+      setHydratingDraft(false);
+      allowWizardPersistRef.current = true;
+    };
+
     void (async () => {
       try {
         const token = getAccessToken();
-        if (!token) return;
+        if (!token) {
+          setError("Sign in again to open this draft.");
+          return;
+        }
         const existing = await getListing(resumeId, token);
-        if (cancelled) return;
+        if (gen !== resumeHydrationGenRef.current) return;
         if (isPostPublishStatus(existing.status)) {
           setListingId(existing.id);
           syncFromListing(existing);
@@ -397,7 +417,10 @@ export default function SellPage() {
           setStep("done");
           return;
         }
-        if (existing.status !== "DRAFT") return;
+        if (existing.status !== "DRAFT") {
+          setError("This listing is no longer a draft.");
+          return;
+        }
         setListingId(existing.id);
         syncFromListing(existing);
         setPhotos(
@@ -415,28 +438,27 @@ export default function SellPage() {
           const payout = await getPayoutSetup(token).catch(() => ({
             account: null,
           }));
-          if (cancelled) return;
+          if (gen !== resumeHydrationGenRef.current) return;
           hasPayout = Boolean(payout.account);
           if (payout.account) setPayoutAccount(payout.account);
         }
-        setStep(
-          resolveSellResumeStep(existing, hasPayout) as SellStep,
-        );
+        const resumeStep = resolveSellResumeStep(existing, hasPayout) as SellStep;
+        setStep(resumeStep);
+        if (resumeStep === "bank") {
+          setBankReady(false);
+        }
       } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof ApiError ? err.message : "Could not open this draft",
-          );
-        }
+        if (gen !== resumeHydrationGenRef.current) return;
+        setError(
+          err instanceof ApiError ? err.message : "Could not open this draft",
+        );
       } finally {
-        if (!cancelled) {
-          setHydratingDraft(false);
-          allowWizardPersistRef.current = true;
-        }
+        finishHydration();
       }
     })();
+
     return () => {
-      cancelled = true;
+      resumeHydrationGenRef.current += 1;
     };
   }, [ready, resumeId, listingId]);
 
