@@ -176,6 +176,7 @@ export default function SellPage() {
   const skipResumeHydrationRef = useRef(false);
   const allowWizardPersistRef = useRef(!resumeId);
   const bankLoadGenRef = useRef(0);
+  const categoriesDraftRetryRef = useRef(false);
 
   const [ready, setReady] = useState(false);
   const [hydratingDraft, setHydratingDraft] = useState(Boolean(resumeId));
@@ -196,7 +197,7 @@ export default function SellPage() {
   const [categoryName, setCategoryName] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [categoryTree, setCategoryTree] = useState<CategoryNode[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const consolidatedParents = useMemo(
     () => consolidateCategoryTree(categoryTree),
     [categoryTree],
@@ -252,18 +253,30 @@ export default function SellPage() {
 
   const [published, setPublished] = useState<PublicListing | null>(null);
 
-  const loadCategories = useCallback(() => {
+  const loadCategories = useCallback((force = false) => {
+    if (!force && categoryTree.length > 0) return;
     setCategoriesLoading(true);
     void fetchCategories()
       .then((items) => setCategoryTree(items))
       .catch(() => setCategoryTree([]))
       .finally(() => setCategoriesLoading(false));
-  }, []);
+  }, [categoryTree.length]);
 
   useEffect(() => {
-    if (categoryTree.length > 0) return;
+    if (!ready) return;
     loadCategories();
-  }, [categoryTree.length, loadCategories]);
+  }, [ready, loadCategories]);
+
+  useEffect(() => {
+    if (step !== "draft") {
+      categoriesDraftRetryRef.current = false;
+      return;
+    }
+    if (categoriesLoading || allCategoryOptions.length > 0) return;
+    if (categoriesDraftRetryRef.current) return;
+    categoriesDraftRetryRef.current = true;
+    loadCategories(true);
+  }, [step, categoriesLoading, allCategoryOptions.length, loadCategories]);
 
   function categoryUnderParent(parent: CategoryNode, id: string) {
     if (id === parent.id) return true;
@@ -360,6 +373,7 @@ export default function SellPage() {
     if (listingId === resumeId) return;
     let cancelled = false;
     setHydratingDraft(true);
+    loadCategories(true);
     void (async () => {
       try {
         const token = getAccessToken();
@@ -414,7 +428,7 @@ export default function SellPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, resumeId, listingId]);
+  }, [ready, resumeId, listingId, loadCategories]);
 
   useEffect(() => {
     if (!allowWizardPersistRef.current) return;
@@ -625,6 +639,7 @@ export default function SellPage() {
 
       setAssistLoading(true);
       setStep("draft");
+      loadCategories(true);
       void patchListing(id, token, { sellWizardStep: "draft" }).catch(() => {});
       const keys = uploaded.map((u) => u.key);
       const assist = await assistListing(
@@ -1110,6 +1125,10 @@ export default function SellPage() {
                   </p>
                   <Skeleton className="h-10 w-full" label="Loading title" />
                   <Skeleton className="h-28 w-full" label="Loading description" />
+                  <Skeleton
+                    className="h-10 w-full max-w-md"
+                    label="Loading categories"
+                  />
                   <Skeleton className="h-10 w-2/3" label="Loading price" />
                   <Skeleton className="h-24 w-full" label="Loading price intel" />
                 </div>
@@ -1207,7 +1226,7 @@ export default function SellPage() {
                             <button
                               type="button"
                               className="font-medium text-[var(--rw-accent)] underline"
-                              onClick={loadCategories}
+                              onClick={() => loadCategories(true)}
                             >
                               Try again
                             </button>

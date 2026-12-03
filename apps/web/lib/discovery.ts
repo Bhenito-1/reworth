@@ -225,7 +225,28 @@ export const SELL_FEATURED_PARENT_SLUGS = [
   "other",
 ] as const;
 
+function parseCategoryList(body: unknown): CategoryNode[] {
+  if (Array.isArray(body)) {
+    return body.filter(
+      (row): row is CategoryNode =>
+        row != null &&
+        typeof row === "object" &&
+        typeof (row as CategoryNode).id === "string" &&
+        typeof (row as CategoryNode).slug === "string",
+    );
+  }
+  if (body && typeof body === "object") {
+    const record = body as Record<string, unknown>;
+    for (const key of ["data", "items", "categories"] as const) {
+      const nested = record[key];
+      if (nested !== undefined) return parseCategoryList(nested);
+    }
+  }
+  return [];
+}
+
 export function consolidateCategoryTree(nodes: CategoryNode[]): CategoryNode[] {
+  if (!Array.isArray(nodes) || nodes.length === 0) return [];
   const map = new Map(
     nodes.map((n) => [
       n.slug,
@@ -268,7 +289,8 @@ export function flattenCategoryOptions(
 }
 
 export async function fetchCategories(): Promise<CategoryNode[]> {
-  return apiFetch<CategoryNode[]>("/categories");
+  const body = await apiFetch<unknown>("/categories");
+  return parseCategoryList(body);
 }
 
 export async function fetchHome(
