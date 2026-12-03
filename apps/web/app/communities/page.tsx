@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BackLink } from "../../components/BackLink";
 import { Button, EmptyState, Input, Skeleton, Toast } from "@reworth/ui-web";
 import { ApiError } from "../../lib/api";
 import { sentenceCaseLabel } from "../../lib/listings";
@@ -76,20 +77,24 @@ export default function CommunitiesPage() {
   return (
     <main className="min-h-[100dvh] bg-[var(--rw-bg)] text-[var(--rw-ink)]">
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        <header className="mb-8 flex items-center justify-end gap-4">
+        <header className="mb-6 flex items-center justify-between gap-4">
+          <BackLink href="/" />
           <Link
             href="/account/communities"
-            className="text-sm font-medium text-[var(--rw-accent)]"
+            className="text-sm font-medium text-[var(--rw-accent)] hover:underline"
           >
             My communities
           </Link>
         </header>
 
-        <section className="rw-fade-up">
-          <h1 className="text-3xl font-semibold tracking-tight">
+        <section className="rw-fade-up rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-5 py-5 sm:px-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--rw-accent)]">
+            Communities
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Estate communities
           </h1>
-          <p className="mt-2 text-[var(--rw-ink-muted)]">
+          <p className="mt-2 text-sm leading-6 text-[var(--rw-ink-muted)]">
             Browse nearby estate and group marketplaces — verified members,
             local trust.
           </p>
@@ -114,8 +119,11 @@ export default function CommunitiesPage() {
           </Button>
         </form>
 
-        <section className="mt-10" aria-labelledby="comm-list">
-          <h2 id="comm-list" className="text-lg font-semibold">
+        <section
+          className="mt-10 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5 sm:p-6"
+          aria-labelledby="comm-list"
+        >
+          <h2 id="comm-list" className="text-lg font-semibold tracking-tight">
             Near you
           </h2>
           {loading ? (
@@ -146,7 +154,7 @@ export default function CommunitiesPage() {
             </p>
           ) : (
             <>
-              <ul className="mt-4 divide-y divide-[var(--rw-border)] rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)]">
+              <ul className="mt-4 divide-y divide-[var(--rw-border)] rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)]">
                 {(showAllNearby
                   ? items
                   : items.slice(0, NEARBY_PREVIEW_COUNT)

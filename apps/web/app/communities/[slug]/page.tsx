@@ -133,9 +133,15 @@ export default function CommunityDetailPage() {
 
   return (
     <main className="min-h-[100dvh] bg-[var(--rw-bg)] text-[var(--rw-ink)]">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <header className="mb-8 flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+        <header className="mb-6 flex items-center justify-between gap-4">
           <BackLink href="/communities" />
+          <Link
+            href="/account/communities"
+            className="text-sm font-medium text-[var(--rw-accent)] hover:underline"
+          >
+            My communities
+          </Link>
         </header>
 
         {loading ? (
@@ -155,74 +161,95 @@ export default function CommunityDetailPage() {
           />
         ) : (
           <>
-            <section className="rw-fade-up">
-              <p className="text-sm font-medium text-[var(--rw-ink-muted)]">
-                {sentenceCaseLabel(community.type)} ·{" "}
-                {sentenceCaseLabel(community.privacy)}
+            <article className="rw-fade-up overflow-hidden rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)]">
+              <p className="border-b border-[var(--rw-border)] px-5 py-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--rw-accent)] sm:px-6">
+                Community
               </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                {community.name}
-                {community.verified ? (
-                  <span className="ml-3 text-base font-medium text-[var(--rw-accent)]">
-                    Verified ✓
-                  </span>
+              <div className="px-5 py-5 sm:px-6">
+                <p className="text-sm font-medium text-[var(--rw-ink-muted)]">
+                  {sentenceCaseLabel(community.type)} ·{" "}
+                  {sentenceCaseLabel(community.privacy)}
+                </p>
+                <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+                  {community.name}
+                  {community.verified ? (
+                    <span className="ml-2 text-sm font-medium text-[var(--rw-accent)]">
+                      Verified
+                    </span>
+                  ) : null}
+                </h1>
+                {community.membershipCount != null ? (
+                  <p className="mt-2 text-sm text-[var(--rw-ink-muted)]">
+                    {community.membershipCount} member
+                    {community.membershipCount === 1 ? "" : "s"}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm text-[var(--rw-ink-muted)]">
+                    {listings.length > 0
+                      ? `${listings.length} listing${listings.length === 1 ? "" : "s"}`
+                      : "Estate marketplace"}
+                  </p>
+                )}
+                {community.about?.trim() ? (
+                  <p className="mt-4 text-sm leading-6 text-[var(--rw-ink-muted)]">
+                    {community.about.trim()}
+                  </p>
                 ) : null}
-              </h1>
-              {community.membershipCount != null ? (
-                <p className="mt-2 text-sm text-[var(--rw-ink-muted)]">
-                  {community.membershipCount} member
-                  {community.membershipCount === 1 ? "" : "s"}
-                </p>
-              ) : (
-                <p className="mt-2 text-sm text-[var(--rw-ink-muted)]">
-                  {listings.length > 0
-                    ? `${listings.length} listing${listings.length === 1 ? "" : "s"}`
-                    : "Estate marketplace"}
-                </p>
-              )}
-              <p className="mt-4 max-w-2xl text-[var(--rw-ink-muted)]">
-                {community.about || "Estate marketplace on ReWorth."}
-              </p>
-            </section>
+              </div>
 
-            <div className="mt-6 flex flex-wrap gap-2">
-              {!isMember && !pending ? (
-                <Button
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => void onJoin()}
-                >
-                  {community.privacy === "PUBLIC"
-                    ? "Join community"
-                    : "Request to join"}
-                </Button>
-              ) : null}
-              {pending ? (
-                <span className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] px-3 py-2 text-sm text-[var(--rw-ink-muted)]">
-                  Request pending
-                </span>
-              ) : null}
-              {isMember ? (
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => void onInvite()}
-                >
-                  Invite friends
-                </Button>
-              ) : null}
-              {membershipId ? (
-                <Link href="/account/communities">
-                  <Button variant="ghost" size="sm">
-                    Manage membership
+              <div className="border-t border-[var(--rw-border)] px-5 py-4 sm:px-6">
+                {!isMember && !pending ? (
+                  <Button
+                    variant="primary"
+                    disabled={busy}
+                    className="w-full sm:w-auto"
+                    onClick={() => void onJoin()}
+                  >
+                    {community.privacy === "PUBLIC"
+                      ? "Join community"
+                      : "Request to join"}
                   </Button>
-                </Link>
-              ) : null}
-            </div>
+                ) : null}
+                {pending ? (
+                  <p
+                    className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-4 py-3 text-center text-sm text-[var(--rw-ink-muted)]"
+                    role="status"
+                  >
+                    Request pending
+                  </p>
+                ) : null}
+                {isMember ? (
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <Button
+                      variant="primary"
+                      disabled={busy}
+                      className="w-full sm:flex-1"
+                      onClick={() => void onInvite()}
+                    >
+                      Invite friends
+                    </Button>
+                    {membershipId ? (
+                      <Link
+                        href="/account/communities"
+                        className="w-full sm:flex-1"
+                      >
+                        <Button
+                          variant="secondary"
+                          type="button"
+                          className="w-full"
+                        >
+                          Manage membership
+                        </Button>
+                      </Link>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </article>
 
             {inviteCode ? (
               <p
-                className="mt-4 rounded-[var(--rw-radius)] bg-[var(--rw-accent-muted)] px-4 py-3 text-sm"
+                className="mt-4 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-accent-muted)] px-4 py-3 text-sm"
                 role="status"
               >
                 Invite code:{" "}
@@ -230,10 +257,13 @@ export default function CommunityDetailPage() {
               </p>
             ) : null}
 
-            <section className="mt-10" aria-labelledby="comm-listings">
+            <section
+              className="mt-8 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5 sm:p-6"
+              aria-labelledby="comm-listings"
+            >
               <h2
                 id="comm-listings"
-                className="text-xl font-semibold tracking-tight"
+                className="text-lg font-semibold tracking-tight"
               >
                 Community listings
               </h2>

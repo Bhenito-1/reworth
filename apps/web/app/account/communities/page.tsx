@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { BackLink } from "../../../components/BackLink";
 import { useRouter } from "next/navigation";
-import { Button, EmptyState, Skeleton, Toast } from "@reworth/ui-web";
+import { Button, EmptyState, Modal, Skeleton, Toast } from "@reworth/ui-web";
 import { ApiError } from "../../../lib/api";
 import { sentenceCaseLabel } from "../../../lib/listings";
 import { getAccessToken } from "../../../lib/auth";
@@ -20,6 +20,10 @@ export default function MyCommunitiesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [leaveTarget, setLeaveTarget] = useState<{
+    membershipId: string;
+    name: string;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -46,13 +50,15 @@ export default function MyCommunitiesPage() {
     void load();
   }, [load]);
 
-  async function onLeave(membershipId: string) {
+  async function confirmLeave() {
+    if (!leaveTarget) return;
     const token = getAccessToken();
     if (!token) return;
-    if (!window.confirm("Leave this community?")) return;
+    const { membershipId } = leaveTarget;
     setBusyId(membershipId);
     try {
       await leaveCommunity(token, membershipId);
+      setLeaveTarget(null);
       setToast("Left community");
       await load();
     } catch (err) {
@@ -134,7 +140,12 @@ export default function MyCommunitiesPage() {
                   variant="ghost"
                   size="sm"
                   disabled={busyId === m.membershipId}
-                  onClick={() => void onLeave(m.membershipId)}
+                  onClick={() =>
+                    setLeaveTarget({
+                      membershipId: m.membershipId,
+                      name: m.community.name,
+                    })
+                  }
                 >
                   {busyId === m.membershipId ? "…" : "Leave"}
                 </Button>
@@ -143,6 +154,40 @@ export default function MyCommunitiesPage() {
           </ul>
         )}
       </div>
+      <Modal
+        open={leaveTarget !== null}
+        onClose={() => {
+          if (!busyId) setLeaveTarget(null);
+        }}
+        title="Leave community?"
+      >
+        <p className="text-sm leading-relaxed text-[var(--rw-ink-muted)]">
+          You will leave {leaveTarget?.name ?? "this"} community.
+        </p>
+        <div className="mt-5 flex flex-row gap-2.5">
+          <Button
+            type="button"
+            variant="soft"
+            size="sm"
+            className="min-w-0 flex-1 font-medium"
+            disabled={Boolean(busyId)}
+            onClick={() => setLeaveTarget(null)}
+          >
+            Stay
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            className="min-w-0 flex-1 font-medium"
+            disabled={Boolean(busyId)}
+            aria-busy={Boolean(busyId)}
+            onClick={() => void confirmLeave()}
+          >
+            {busyId ? "Leaving…" : "Leave"}
+          </Button>
+        </div>
+      </Modal>
       {toast ? (
         <Toast message={toast} onDismiss={() => setToast(null)} />
       ) : null}

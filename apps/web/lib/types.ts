@@ -147,6 +147,8 @@ export type PublicListing = {
   geoLng: number | null;
   /** Owner-only when fetching your listing — not shown to buyers. */
   pickupAddress?: string | null;
+  /** Owner-only — last sell wizard step for draft resume. */
+  sellWizardStep?: SellWizardStepValue | null;
   distanceKm?: number | null;
   images: PublicListingImage[];
   seller: PublicListingSeller;
@@ -289,6 +291,14 @@ export type AssistResponse = {
   listing: PublicListing | Record<string, unknown>;
 };
 
+export type SellWizardStepValue =
+  | "photos"
+  | "draft"
+  | "location"
+  | "fulfilment"
+  | "bank"
+  | "publish";
+
 export type CreateListingBody = {
   title?: string;
   description?: string;
@@ -323,6 +333,7 @@ export type CreateListingBody = {
   donateIfUnsoldDays?: number | null;
   /** Internal pickup address (street). Never shown on public listing pages. */
   addressPrivate?: string;
+  sellWizardStep?: SellWizardStepValue;
 };
 
 export type UpdateListingBody = CreateListingBody;

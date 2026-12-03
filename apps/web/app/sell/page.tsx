@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -59,22 +60,20 @@ import {
   sellerChoiceToPreference,
   type SellerFulfilmentChoice,
 } from "../../lib/fulfilment-preference";
+import {
+  resolveSellResumeStep,
+  resumeNeedsPayoutAccount,
+} from "../../lib/sell-wizard-resume";
 import type {
   MeDeliveryAddress,
   MeResponse,
   PriceIntelligence,
   PublicListing,
   SellingModeValue,
+  SellWizardStepValue,
 } from "../../lib/types";
 
-type SellStep =
-  | "photos"
-  | "draft"
-  | "location"
-  | "fulfilment"
-  | "bank"
-  | "publish"
-  | "done";
+type SellStep = SellWizardStepValue | "done";
 
 const STEPS: SellStep[] = [
   "photos",
@@ -95,6 +94,62 @@ const STEP_LABELS: Record<SellStep, string> = {
   done: "Live",
 };
 
+const SELL_PAGE_BACKGROUND =
+  "radial-gradient(ellipse 70% 50% at 85% 0%, rgba(14,159,110,0.14), transparent 55%), radial-gradient(ellipse 40% 35% at 5% 95%, rgba(201,162,39,0.1), transparent 50%), linear-gradient(165deg, #FAF9F7 0%, #F3F0EA 50%, #E8F5EF 100%)";
+
+function SellPageLoadingShell({ label }: { label: string }) {
+  return (
+    <main className="relative min-h-[100dvh] overflow-hidden bg-[var(--rw-bg)] text-[var(--rw-ink)]">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{ background: SELL_PAGE_BACKGROUND }}
+      />
+      <div
+        className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col px-5 py-8 sm:px-8"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <p className="sr-only">{label}</p>
+        <header className="mb-6 flex items-center justify-end">
+          <Skeleton className="h-5 w-28" label="" aria-hidden />
+        </header>
+        <div className="mb-8 flex gap-1.5" aria-hidden>
+          {STEPS.map((s) => (
+            <Skeleton
+              key={s}
+              className="h-1 flex-1 rounded-full"
+              label=""
+              aria-hidden
+            />
+          ))}
+        </div>
+        <Skeleton className="h-9 w-52 max-w-full" label="Loading listing" />
+        <Skeleton
+          className="mt-3 h-5 w-full max-w-md"
+          label=""
+          aria-hidden
+        />
+        <Skeleton
+          className="mt-8 h-40 w-full rounded-[var(--rw-radius-lg)]"
+          label=""
+          aria-hidden
+        />
+        <Skeleton
+          className="mt-4 h-40 w-full rounded-[var(--rw-radius-lg)]"
+          label=""
+          aria-hidden
+        />
+        <Skeleton
+          className="mt-8 h-12 w-full rounded-[var(--rw-radius)]"
+          label=""
+          aria-hidden
+        />
+      </div>
+    </main>
+  );
+}
+
 type LocalPhoto = {
   id: string;
   file?: File;
@@ -112,20 +167,6 @@ function isPostPublishStatus(status: string): boolean {
   );
 }
 
-function draftResumeStep(listing: PublicListing): SellStep {
-  if ((listing.images?.length ?? 0) < 2) return "photos";
-  const priced =
-    listing.sellingMode === "GIVE_AWAY" ||
-    listing.sellingMode === "SWAP" ||
-    listing.priceKobo > 0;
-  if (!listing.title?.trim() || !listing.description?.trim() || !priced) {
-    return "draft";
-  }
-  if (!listing.community?.trim()) return "location";
-  if (!(listing.pickupAddress?.trim() || "").length) return "location";
-  return "fulfilment";
-}
-
 export default function SellPage() {
   const router = useRouter();
   const resumeId = useSearchParams().get("listingId");
@@ -133,6 +174,8 @@ export default function SellPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   /** Set when starting a fresh list while the URL still has ?listingId=. */
   const skipResumeHydrationRef = useRef(false);
+  const allowWizardPersistRef = useRef(!resumeId);
+  const bankLoadGenRef = useRef(0);
 
   const [ready, setReady] = useState(false);
   const [hydratingDraft, setHydratingDraft] = useState(Boolean(resumeId));
@@ -197,6 +240,7 @@ export default function SellPage() {
   const [payoutBanks, setPayoutBanks] = useState<PayoutBank[]>([
     ...FALLBACK_BANKS,
   ]);
+  const [bankReady, setBankReady] = useState(false);
   const [bankEditing, setBankEditing] = useState(false);
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -217,8 +261,9 @@ export default function SellPage() {
   }, []);
 
   useEffect(() => {
+    if (step !== "draft" || categoryTree.length > 0) return;
     loadCategories();
-  }, [loadCategories]);
+  }, [step, categoryTree.length, loadCategories]);
 
   function categoryUnderParent(parent: CategoryNode, id: string) {
     if (id === parent.id) return true;
@@ -274,18 +319,20 @@ export default function SellPage() {
     }
   }, []);
 
-  useEffect(() => {
-    const token = getAccessToken();
-    if (!token) {
+  useLayoutEffect(() => {
+    if (!getAccessToken()) {
       router.replace("/");
       return;
     }
     setReady(true);
+  }, [router]);
+
+  useEffect(() => {
+    if (step !== "location") return;
     void listRegions()
       .then((regions) => setCities(regions))
       .catch(() => setCities([]));
-    void refreshSavedPickup();
-  }, [router, refreshSavedPickup]);
+  }, [step]);
 
   useEffect(() => {
     if (step !== "location") return;
@@ -339,7 +386,18 @@ export default function SellPage() {
                 : [];
             }),
         );
-        setStep(draftResumeStep(existing));
+        let hasPayout = false;
+        if (resumeNeedsPayoutAccount(existing)) {
+          const payout = await getPayoutSetup(token).catch(() => ({
+            account: null,
+          }));
+          if (cancelled) return;
+          hasPayout = Boolean(payout.account);
+          if (payout.account) setPayoutAccount(payout.account);
+        }
+        setStep(
+          resolveSellResumeStep(existing, hasPayout) as SellStep,
+        );
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -347,13 +405,26 @@ export default function SellPage() {
           );
         }
       } finally {
-        if (!cancelled) setHydratingDraft(false);
+        if (!cancelled) {
+          setHydratingDraft(false);
+          allowWizardPersistRef.current = true;
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [ready, resumeId, listingId]);
+
+  useEffect(() => {
+    if (!allowWizardPersistRef.current) return;
+    if (!listingId || step === "photos" || step === "done") return;
+    const token = getAccessToken();
+    if (!token) return;
+    void patchListing(listingId, token, {
+      sellWizardStep: step,
+    }).catch(() => {});
+  }, [listingId, step]);
 
   useEffect(() => {
     if (!city || cities.length === 0) return;
@@ -550,9 +621,11 @@ export default function SellPage() {
       // Direct upload already attaches + processes images to READY.
 
       router.replace(`/sell?listingId=${id}`, { scroll: false });
+      allowWizardPersistRef.current = true;
 
       setAssistLoading(true);
       setStep("draft");
+      void patchListing(id, token, { sellWizardStep: "draft" }).catch(() => {});
       const keys = uploaded.map((u) => u.key);
       const assist = await assistListing(
         id,
@@ -587,7 +660,7 @@ export default function SellPage() {
     }
   }
 
-  async function saveDraftFields() {
+  async function saveDraftFields(options?: { wizardStep?: SellWizardStepValue }) {
     if (!listingId) return;
     const token = tokenOrThrow();
     const naira = Number(priceNaira.replace(/,/g, ""));
@@ -623,6 +696,7 @@ export default function SellPage() {
         sellingMode !== "GIVE_AWAY" && donateIfUnsold
           ? Math.min(59, Math.max(7, donateIfUnsoldDays))
           : null,
+      ...(options?.wizardStep ? { sellWizardStep: options.wizardStep } : {}),
     };
     if (isVehicleCat || vehicleYear || vehicleMake || vehicleMileage) {
       body.vehicle = {
@@ -647,7 +721,7 @@ export default function SellPage() {
     }
     setBusy(true);
     try {
-      await saveDraftFields();
+      await saveDraftFields({ wizardStep: "location" });
       setStep("location");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save draft");
@@ -672,7 +746,7 @@ export default function SellPage() {
     }
     setBusy(true);
     try {
-      await saveDraftFields();
+      await saveDraftFields({ wizardStep: "fulfilment" });
       await refreshSavedPickup();
       setStep("fulfilment");
     } catch (err) {
@@ -682,16 +756,34 @@ export default function SellPage() {
     }
   }
 
+  const loadBankStepData = useCallback(async () => {
+    const token = getAccessToken();
+    if (!token) return;
+    const gen = ++bankLoadGenRef.current;
+    const [setup, banks] = await Promise.all([
+      getPayoutSetup(token).catch(() => ({ account: null })),
+      listPayoutBanks(token).catch(() => [...FALLBACK_BANKS]),
+    ]);
+    if (gen !== bankLoadGenRef.current) return;
+    setPayoutAccount(setup.account);
+    setPayoutBanks([...banks].sort((a, b) => a.name.localeCompare(b.name)));
+    setBankEditing(!setup.account);
+    setBankReady(true);
+  }, []);
+
   async function continueFromFulfilment() {
     setError(null);
     setBusy(true);
     try {
-      await saveDraftFields();
-      setStep(
+      const nextStep: SellWizardStepValue =
         sellingMode === "GIVE_AWAY" || sellingMode === "SWAP"
           ? "publish"
-          : "bank",
-      );
+          : "bank";
+      await saveDraftFields({ wizardStep: nextStep });
+      if (nextStep === "bank") {
+        await loadBankStepData();
+      }
+      setStep(nextStep);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not save fulfilment",
@@ -699,6 +791,17 @@ export default function SellPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function continueWithSavedPayout() {
+    setError(null);
+    const token = getAccessToken();
+    if (listingId && token) {
+      void patchListing(listingId, token, { sellWizardStep: "publish" }).catch(
+        () => {},
+      );
+    }
+    setStep("publish");
   }
 
   useEffect(() => {
@@ -711,25 +814,14 @@ export default function SellPage() {
   }, [sellingMode, step]);
 
   useEffect(() => {
-    if (step !== "bank") return;
-    const token = getAccessToken();
-    if (!token) return;
-    let cancelled = false;
-    void Promise.all([
-      getPayoutSetup(token).catch(() => ({ account: null })),
-      listPayoutBanks(token).catch(() => [...FALLBACK_BANKS]),
-    ]).then(([setup, banks]) => {
-      if (cancelled) return;
-      setPayoutAccount(setup.account);
-      setPayoutBanks(
-        [...banks].sort((a, b) => a.name.localeCompare(b.name)),
-      );
-      setBankEditing(!setup.account);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [step]);
+    if (step !== "bank") {
+      bankLoadGenRef.current += 1;
+      setBankReady(false);
+      return;
+    }
+    if (bankReady) return;
+    void loadBankStepData();
+  }, [step, bankReady, loadBankStepData]);
 
   function goBack(next: SellStep) {
     setError(null);
@@ -779,6 +871,11 @@ export default function SellPage() {
       setPayoutAccount(result.account);
       setBankEditing(false);
       if (result.warning) setToast(result.warning);
+      if (listingId) {
+        void patchListing(listingId, token, { sellWizardStep: "publish" }).catch(
+          () => {},
+        );
+      }
       setStep("publish");
     } catch (err) {
       console.log("[Where should we pay you] bank verification failed", {
@@ -848,9 +945,9 @@ export default function SellPage() {
 
   if (!ready || hydratingDraft) {
     return (
-      <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--rw-bg)]">
-        <Skeleton className="h-10 w-40" label="Checking session" />
-      </main>
+      <SellPageLoadingShell
+        label={hydratingDraft ? "Opening your draft" : "Checking session"}
+      />
     );
   }
 
@@ -859,10 +956,7 @@ export default function SellPage() {
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 70% 50% at 85% 0%, rgba(14,159,110,0.14), transparent 55%), radial-gradient(ellipse 40% 35% at 5% 95%, rgba(201,162,39,0.1), transparent 50%), linear-gradient(165deg, #FAF9F7 0%, #F3F0EA 50%, #E8F5EF 100%)",
-        }}
+        style={{ background: SELL_PAGE_BACKGROUND }}
       />
 
       <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col px-5 py-8 sm:px-8">
@@ -899,7 +993,7 @@ export default function SellPage() {
           </div>
         ) : null}
 
-        <div className="rw-fade-up flex flex-1 flex-col">
+        <div key={step} className="rw-fade-up flex flex-1 flex-col">
           {step === "photos" ? (
             <section aria-labelledby="sell-photos-title">
               <h1
@@ -1587,7 +1681,7 @@ export default function SellPage() {
                   disabled={busy}
                   onClick={() => void continueFromFulfilment()}
                 >
-                  Continue
+                  {busy ? "Loading…" : "Continue"}
                 </Button>
               </div>
             </section>
@@ -1604,81 +1698,99 @@ export default function SellPage() {
               <p className="mt-3 text-[var(--rw-ink-muted)]">
                 Add the bank account we should pay you into.
               </p>
-              {payoutAccount && !bankEditing ? (
-                <div className="mt-8 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5">
-                  <p className="text-sm font-medium text-[var(--rw-ink-muted)]">
-                    Saved account
-                  </p>
-                  <p className="mt-2 text-lg font-semibold">
-                    {payoutDisplayName(payoutAccount)}
-                  </p>
-                  <p className="mt-1 text-sm text-[var(--rw-ink-muted)]">
-                    {payoutAccount.bankName} · {payoutAccount.accountNumberMasked}
-                  </p>
-                  <div className="mt-6 flex flex-col gap-3">
-                    <Button
-                      variant="primary"
-                      className="w-full"
-                      onClick={() => setStep("publish")}
-                    >
-                      Use these details
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className="w-full"
+              {!bankReady ? (
+                <div className="mt-8 space-y-3" aria-busy="true">
+                  <Skeleton
+                    className="h-28 w-full rounded-[var(--rw-radius-lg)]"
+                    label="Loading payout"
+                  />
+                  <Skeleton className="h-12 w-full" label="" aria-hidden />
+                </div>
+              ) : payoutAccount && !bankEditing ? (
+                <>
+                  <div className="mt-8 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5 sm:p-6">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--rw-accent)]">
+                      Payout account
+                    </p>
+                    <p className="mt-3 text-lg font-semibold tracking-tight">
+                      {payoutDisplayName(payoutAccount)}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--rw-ink-muted)]">
+                      {payoutAccount.bankName} ·{" "}
+                      {payoutAccount.accountNumberMasked}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="mt-4 text-sm font-medium text-[var(--rw-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
+                    onClick={() => {
+                      setError(null);
+                      setBankEditing(true);
+                    }}
+                  >
+                    Use a different account
+                  </button>
+                </>
+              ) : (
+                <div className="mt-8 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5 sm:p-6">
+                  <div className="flex flex-col gap-5">
+                    <label className="block text-sm font-medium">
+                      Bank name
+                      <select
+                        value={bankCode}
+                        onChange={(e) => setBankCode(e.target.value)}
+                        className="mt-2 w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
+                      >
+                        <option value="">Select a bank</option>
+                        {payoutBanks.map((bank) => (
+                          <option key={bank.code} value={bank.code}>
+                            {bank.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Input
+                      label="Account number"
+                      inputMode="numeric"
+                      value={accountNumber}
+                      maxLength={10}
+                      onChange={(e) =>
+                        setAccountNumber(
+                          e.target.value.replace(/\D/g, "").slice(0, 10),
+                        )
+                      }
+                    />
+                    <Input
+                      label="First name"
+                      value={legalFirst}
+                      onChange={(e) => setLegalFirst(e.target.value)}
+                      autoComplete="given-name"
+                    />
+                    <Input
+                      label="Middle name (optional)"
+                      value={legalMiddle}
+                      onChange={(e) => setLegalMiddle(e.target.value)}
+                      autoComplete="additional-name"
+                    />
+                    <Input
+                      label="Last name"
+                      value={legalLast}
+                      onChange={(e) => setLegalLast(e.target.value)}
+                      autoComplete="family-name"
+                    />
+                  </div>
+                  {payoutAccount ? (
+                    <button
+                      type="button"
+                      className="mt-5 text-sm font-medium text-[var(--rw-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
                       onClick={() => {
                         setError(null);
-                        setBankEditing(true);
+                        setBankEditing(false);
                       }}
                     >
-                      Use a different account
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-8 flex flex-col gap-5">
-                  <label className="block text-sm font-medium">
-                    Bank name
-                    <select
-                      value={bankCode}
-                      onChange={(e) => setBankCode(e.target.value)}
-                      className="mt-2 w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-                    >
-                      <option value="">Select a bank</option>
-                      {payoutBanks.map((bank) => (
-                        <option key={bank.code} value={bank.code}>
-                          {bank.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <Input
-                    label="Account number"
-                    inputMode="numeric"
-                    value={accountNumber}
-                    maxLength={10}
-                    onChange={(e) =>
-                      setAccountNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
-                    }
-                  />
-                  <Input
-                    label="First name"
-                    value={legalFirst}
-                    onChange={(e) => setLegalFirst(e.target.value)}
-                    autoComplete="given-name"
-                  />
-                  <Input
-                    label="Middle name (optional)"
-                    value={legalMiddle}
-                    onChange={(e) => setLegalMiddle(e.target.value)}
-                    autoComplete="additional-name"
-                  />
-                  <Input
-                    label="Last name"
-                    value={legalLast}
-                    onChange={(e) => setLegalLast(e.target.value)}
-                    autoComplete="family-name"
-                  />
+                      Cancel and use saved account
+                    </button>
+                  ) : null}
                 </div>
               )}
               {error ? (
@@ -1686,26 +1798,37 @@ export default function SellPage() {
                   {error}
                 </p>
               ) : null}
-              <div className="mt-10 flex gap-3">
-                <Button
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => goBack("fulfilment")}
-                  disabled={busy}
-                >
-                  Back
-                </Button>
-                {bankEditing || !payoutAccount ? (
+              {bankReady ? (
+                <div className="mt-10 flex gap-3">
                   <Button
-                    variant="primary"
+                    variant="secondary"
                     className="flex-1"
+                    onClick={() => goBack("fulfilment")}
                     disabled={busy}
-                    onClick={() => void saveBank()}
                   >
-                    {busy ? "Saving…" : "Save"}
+                    Back
                   </Button>
-                ) : null}
-              </div>
+                  {bankEditing || !payoutAccount ? (
+                    <Button
+                      variant="primary"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() => void saveBank()}
+                    >
+                      {busy ? "Verifying…" : "Save account"}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={continueWithSavedPayout}
+                    >
+                      Continue
+                    </Button>
+                  )}
+                </div>
+              ) : null}
             </section>
           ) : null}
 

@@ -227,7 +227,11 @@ export default function SellingPage() {
                   className="rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-4 py-4"
                 >
                   <Link
-                    href={listingPdpHref(item.id, "/selling")}
+                    href={
+                      item.status === "DRAFT"
+                        ? `/sell?listingId=${encodeURIComponent(item.id)}`
+                        : listingPdpHref(item.id, "/selling")
+                    }
                     className="block"
                   >
                     <div className="flex min-w-0 items-start justify-between gap-3">
