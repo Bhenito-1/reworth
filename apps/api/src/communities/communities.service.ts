@@ -355,10 +355,14 @@ export class CommunitiesService {
   }
 
   private async findCommunity(slugOrId: string) {
-    const byId = await this.prisma.community.findUnique({
-      where: { id: slugOrId },
-    });
-    if (byId) return byId;
+    const uuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (uuid.test(slugOrId)) {
+      const byId = await this.prisma.community.findUnique({
+        where: { id: slugOrId },
+      });
+      if (byId) return byId;
+    }
     return this.prisma.community.findUnique({ where: { slug: slugOrId } });
   }
 
