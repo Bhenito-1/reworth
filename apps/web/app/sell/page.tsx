@@ -196,7 +196,7 @@ export default function SellPage() {
   const [categoryName, setCategoryName] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [categoryTree, setCategoryTree] = useState<CategoryNode[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
   const consolidatedParents = useMemo(
     () => consolidateCategoryTree(categoryTree),
     [categoryTree],
@@ -261,9 +261,9 @@ export default function SellPage() {
   }, []);
 
   useEffect(() => {
-    if (step !== "draft" || categoryTree.length > 0) return;
+    if (categoryTree.length > 0) return;
     loadCategories();
-  }, [step, categoryTree.length, loadCategories]);
+  }, [categoryTree.length, loadCategories]);
 
   function categoryUnderParent(parent: CategoryNode, id: string) {
     if (id === parent.id) return true;
