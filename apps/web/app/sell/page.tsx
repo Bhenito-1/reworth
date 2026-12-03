@@ -447,6 +447,11 @@ export default function SellPage() {
         if (resumeStep === "bank") {
           setBankReady(false);
         }
+        if (resumeStep !== "photos" && resumeStep !== "done") {
+          void patchListing(existing.id, token, {
+            sellWizardStep: resumeStep,
+          }).catch(() => {});
+        }
       } catch (err) {
         if (gen !== resumeHydrationGenRef.current) return;
         setError(
@@ -460,17 +465,33 @@ export default function SellPage() {
     return () => {
       resumeHydrationGenRef.current += 1;
     };
-  }, [ready, resumeId, listingId]);
+    // Intentionally omit listingId — updating it after hydrate must not cancel setStep.
+  }, [ready, resumeId]);
 
-  useEffect(() => {
+  const persistWizardStep = useCallback(() => {
     if (!allowWizardPersistRef.current) return;
     if (!listingId || step === "photos" || step === "done") return;
     const token = getAccessToken();
     if (!token) return;
-    void patchListing(listingId, token, {
-      sellWizardStep: step,
-    }).catch(() => {});
+    void patchListing(listingId, token, { sellWizardStep: step }).catch(() => {});
   }, [listingId, step]);
+
+  useEffect(() => {
+    persistWizardStep();
+  }, [persistWizardStep]);
+
+  useEffect(() => {
+    const onLeave = () => persistWizardStep();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") onLeave();
+    };
+    window.addEventListener("pagehide", onLeave);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onLeave);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [persistWizardStep]);
 
   useEffect(() => {
     if (!city || cities.length === 0) return;

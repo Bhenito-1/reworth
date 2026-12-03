@@ -140,10 +140,20 @@ export function resolveSellResumeStep(
   hasPayout: boolean,
 ): SellWizardStep {
   const saved = parseSellWizardStep(listing.sellWizardStep);
-  if (saved && canReachStep(listing, saved, hasPayout)) {
-    return normalizeStep(listing, saved);
-  }
   const floor = firstIncompleteDataStep(listing);
+
+  if (saved) {
+    const normalized = normalizeStep(listing, saved);
+    if (canReachStep(listing, normalized, hasPayout)) {
+      return normalized;
+    }
+    const savedIdx = stepIndex(listing, normalized);
+    const floorIdx = stepIndex(listing, floor);
+    if (savedIdx >= 0 && floorIdx >= 0 && savedIdx >= floorIdx) {
+      return normalized;
+    }
+  }
+
   if (floor !== "fulfilment" || saved) return floor;
   return inferredLegacyStep(listing, hasPayout);
 }
