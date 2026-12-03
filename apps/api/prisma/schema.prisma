@@ -844,6 +844,8 @@ model Listing {
   quantityReserved   Int           @default(0)
   /// Units paid for.
   quantitySold       Int           @default(0)
+  /// Owner sell flow — last wizard step (photos…publish); never exposed publicly.
+  sellWizardStep     String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 

@@ -579,31 +579,45 @@ export class ListingsService {
       }
     }
 
-    const now = new Date();
-    const activePromos = await this.prisma.promotion.findMany({
-      where: {
-        listingId: id,
-        paymentStatus: 'SUCCESS',
-        startsAt: { lte: now },
-        endsAt: { gt: now },
-        kind: { in: ['BOOST', 'FEATURED'] },
-      },
-    });
-    const boost = activePromos.find((p) => p.kind === 'BOOST');
-    const featured = activePromos.find((p) => p.kind === 'FEATURED');
+    const isOwnerDraft = Boolean(isOwner && listing.status === 'DRAFT');
+
+    let boost = false;
+    let featured = false;
+    let boostedUntil: Date | null = null;
+    let featuredUntil: Date | null = null;
+    if (!isOwnerDraft) {
+      const now = new Date();
+      const activePromos = await this.prisma.promotion.findMany({
+        where: {
+          listingId: id,
+          paymentStatus: 'SUCCESS',
+          startsAt: { lte: now },
+          endsAt: { gt: now },
+          kind: { in: ['BOOST', 'FEATURED'] },
+        },
+      });
+      const boostPromo = activePromos.find((p) => p.kind === 'BOOST');
+      const featuredPromo = activePromos.find((p) => p.kind === 'FEATURED');
+      boost = Boolean(boostPromo);
+      featured = Boolean(featuredPromo);
+      boostedUntil = boostPromo?.endsAt ?? null;
+      featuredUntil = featuredPromo?.endsAt ?? null;
+    }
 
     const dto = toPublicListing(listing, {
-      boosted: Boolean(boost),
-      featured: Boolean(featured),
-      boostedUntil: boost?.endsAt ?? null,
-      featuredUntil: featured?.endsAt ?? null,
+      boosted: boost,
+      featured,
+      boostedUntil,
+      featuredUntil,
     });
-    const processRating = await this.buyerProcessRating(listing.sellerId);
-    if (processRating.count > 0 && processRating.average != null) {
-      dto.seller.ratingLabel = ratingLabelFromTrust(
-        processRating.average,
-        processRating.count,
-      );
+    if (!isOwnerDraft) {
+      const processRating = await this.buyerProcessRating(listing.sellerId);
+      if (processRating.count > 0 && processRating.average != null) {
+        dto.seller.ratingLabel = ratingLabelFromTrust(
+          processRating.average,
+          processRating.count,
+        );
+      }
     }
 
     return {
@@ -615,6 +629,7 @@ export class ListingsService {
               listing.pickupAddress?.line1?.trim() ||
               listing.addressPrivate?.trim() ||
               null,
+            sellWizardStep: listing.sellWizardStep ?? null,
           }
         : {}),
     };
@@ -811,6 +826,9 @@ export class ListingsService {
             : {}),
         ...(typeof resolvedCategoryId === 'string'
           ? await this.luxuryAuthDefaults(resolvedCategoryId, dto.authRequired)
+          : {}),
+        ...(dto.sellWizardStep !== undefined
+          ? { sellWizardStep: dto.sellWizardStep }
           : {}),
       },
       include: listingInclude,

@@ -26,6 +26,16 @@ export const LISTING_FULFILMENT_PREFERENCES = [
 export type ListingFulfilmentPreference =
   (typeof LISTING_FULFILMENT_PREFERENCES)[number];
 
+export const SELL_WIZARD_STEPS = [
+  'photos',
+  'draft',
+  'location',
+  'fulfilment',
+  'bank',
+  'publish',
+] as const;
+export type SellWizardStep = (typeof SELL_WIZARD_STEPS)[number];
+
 export class CreateListingDto {
   @IsOptional()
   @IsString()
@@ -156,6 +166,10 @@ export class CreateListingDto {
   @Min(1)
   @Max(999)
   quantity?: number;
+
+  @IsOptional()
+  @IsIn([...SELL_WIZARD_STEPS])
+  sellWizardStep?: SellWizardStep;
 }
 
 export class UpdateListingDto {
@@ -293,6 +307,10 @@ export class UpdateListingDto {
   @Min(1)
   @Max(999)
   quantity?: number;
+
+  @IsOptional()
+  @IsIn([...SELL_WIZARD_STEPS])
+  sellWizardStep?: SellWizardStep;
 }
 
 export class AssistListingDto {
