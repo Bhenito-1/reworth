@@ -225,24 +225,179 @@ export const SELL_FEATURED_PARENT_SLUGS = [
   "other",
 ] as const;
 
-function parseCategoryList(body: unknown): CategoryNode[] {
-  if (Array.isArray(body)) {
-    return body.filter(
-      (row): row is CategoryNode =>
-        row != null &&
-        typeof row === "object" &&
-        typeof (row as CategoryNode).id === "string" &&
-        typeof (row as CategoryNode).slug === "string",
-    );
+type RawCategoryRow = {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+  iconUrl: string | null;
+  parentId?: string | null;
+  children?: RawCategoryRow[];
+};
+
+const CATEGORY_ARRAY_KEYS = [
+  "data",
+  "categories",
+  "items",
+  "results",
+] as const;
+
+function asNonEmptyString(value: unknown): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
   }
-  if (body && typeof body === "object") {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+  return null;
+}
+
+function slugFromName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function rawChildRows(row: Record<string, unknown>): unknown[] | null {
+  for (const key of ["children", "subcategories", "subCategories"] as const) {
+    const nested = row[key];
+    if (Array.isArray(nested)) return nested;
+  }
+  return null;
+}
+
+function normalizeCategoryRow(row: unknown): RawCategoryRow | null {
+  if (!row || typeof row !== "object") return null;
+  const record = row as Record<string, unknown>;
+  const id =
+    asNonEmptyString(record.id) ??
+    asNonEmptyString(record.categoryId) ??
+    asNonEmptyString(record.value);
+  if (!id) return null;
+  const name =
+    asNonEmptyString(record.name) ??
+    asNonEmptyString(record.label) ??
+    asNonEmptyString(record.title) ??
+    id;
+  const slug =
+    asNonEmptyString(record.slug) ??
+    asNonEmptyString(record.code) ??
+    slugFromName(name);
+  const sortOrder =
+    typeof record.sortOrder === "number" && Number.isFinite(record.sortOrder)
+      ? record.sortOrder
+      : 0;
+  const iconUrl =
+    typeof record.iconUrl === "string"
+      ? record.iconUrl
+      : record.iconUrl === null
+        ? null
+        : null;
+  const parentId =
+    asNonEmptyString(record.parentId) ??
+    (record.parentId === null ? null : undefined);
+
+  const childSource = rawChildRows(record);
+  const children = childSource
+    ? childSource
+        .map((child) => normalizeCategoryRow(child))
+        .filter((child): child is RawCategoryRow => child != null)
+    : undefined;
+
+  return {
+    id,
+    slug,
+    name,
+    sortOrder,
+    iconUrl,
+    parentId,
+    children,
+  };
+}
+
+function toCategoryNode(row: RawCategoryRow): CategoryNode {
+  const children = row.children ?? [];
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    sortOrder: row.sortOrder,
+    iconUrl: row.iconUrl,
+    children: children.map((child) => ({
+      id: child.id,
+      slug: child.slug,
+      name: child.name,
+      sortOrder: child.sortOrder,
+      iconUrl: child.iconUrl,
+    })),
+  };
+}
+
+function extractCategoryRows(body: unknown): RawCategoryRow[] {
+  const arrays: unknown[][] = [];
+
+  const collect = (value: unknown) => {
+    if (!Array.isArray(value)) return;
+    arrays.push(value);
+  };
+
+  if (Array.isArray(body)) {
+    collect(body);
+  } else if (body && typeof body === "object") {
     const record = body as Record<string, unknown>;
-    for (const key of ["data", "items", "categories"] as const) {
-      const nested = record[key];
-      if (nested !== undefined) return parseCategoryList(nested);
+    for (const key of CATEGORY_ARRAY_KEYS) {
+      collect(record[key]);
     }
   }
-  return [];
+
+  const preferred =
+    arrays.find((rows) => rows.length > 0) ??
+    arrays.find((rows) => Array.isArray(rows));
+  if (!preferred) return [];
+
+  return preferred
+    .map((row) => normalizeCategoryRow(row))
+    .filter((row): row is RawCategoryRow => row != null);
+}
+
+function buildCategoryTree(rows: RawCategoryRow[]): CategoryNode[] {
+  const hasNestedChildren = rows.some((row) => (row.children?.length ?? 0) > 0);
+  if (hasNestedChildren) {
+    return rows
+      .filter((row) => row.parentId == null)
+      .map((row) => toCategoryNode(row));
+  }
+
+  const hasParentLinks = rows.some(
+    (row) => typeof row.parentId === "string" && row.parentId.length > 0,
+  );
+  if (!hasParentLinks) {
+    return rows.map((row) => toCategoryNode({ ...row, children: [] }));
+  }
+
+  const byId = new Map<string, RawCategoryRow>();
+  for (const row of rows) {
+    byId.set(row.id, { ...row, children: [] });
+  }
+  const roots: RawCategoryRow[] = [];
+  for (const row of rows) {
+    const current = byId.get(row.id)!;
+    if (row.parentId && byId.has(row.parentId)) {
+      byId.get(row.parentId)!.children!.push(current);
+      continue;
+    }
+    roots.push(current);
+  }
+  return roots.map((row) => toCategoryNode(row));
+}
+
+function parseCategoryList(body: unknown): CategoryNode[] {
+  const rows = extractCategoryRows(body);
+  if (rows.length === 0) return [];
+  return buildCategoryTree(rows);
 }
 
 export function consolidateCategoryTree(nodes: CategoryNode[]): CategoryNode[] {

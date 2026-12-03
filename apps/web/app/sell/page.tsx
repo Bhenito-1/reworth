@@ -177,6 +177,7 @@ export default function SellPage() {
   const allowWizardPersistRef = useRef(!resumeId);
   const bankLoadGenRef = useRef(0);
   const categoriesDraftRetryRef = useRef(false);
+  const categoriesFetchGenRef = useRef(0);
 
   const [ready, setReady] = useState(false);
   const [hydratingDraft, setHydratingDraft] = useState(Boolean(resumeId));
@@ -255,11 +256,21 @@ export default function SellPage() {
 
   const loadCategories = useCallback((force = false) => {
     if (!force && categoryTree.length > 0) return;
+    const gen = ++categoriesFetchGenRef.current;
     setCategoriesLoading(true);
     void fetchCategories()
-      .then((items) => setCategoryTree(items))
-      .catch(() => setCategoryTree([]))
-      .finally(() => setCategoriesLoading(false));
+      .then((items) => {
+        if (gen !== categoriesFetchGenRef.current) return;
+        setCategoryTree(items);
+      })
+      .catch(() => {
+        if (gen !== categoriesFetchGenRef.current) return;
+        setCategoryTree((prev) => (prev.length > 0 ? prev : []));
+      })
+      .finally(() => {
+        if (gen !== categoriesFetchGenRef.current) return;
+        setCategoriesLoading(false);
+      });
   }, [categoryTree.length]);
 
   useEffect(() => {
@@ -373,7 +384,6 @@ export default function SellPage() {
     if (listingId === resumeId) return;
     let cancelled = false;
     setHydratingDraft(true);
-    loadCategories(true);
     void (async () => {
       try {
         const token = getAccessToken();
@@ -428,7 +438,7 @@ export default function SellPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, resumeId, listingId, loadCategories]);
+  }, [ready, resumeId, listingId]);
 
   useEffect(() => {
     if (!allowWizardPersistRef.current) return;
@@ -639,7 +649,6 @@ export default function SellPage() {
 
       setAssistLoading(true);
       setStep("draft");
-      loadCategories(true);
       void patchListing(id, token, { sellWizardStep: "draft" }).catch(() => {});
       const keys = uploaded.map((u) => u.key);
       const assist = await assistListing(
