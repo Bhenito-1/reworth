@@ -7,10 +7,22 @@ export type PayoutAccountView = {
   bankCode: string;
   bankName: string;
   accountNumberMasked: string;
+  accountName?: string;
   firstName: string;
   middleName: string;
   lastName: string;
   verifiedAt: string;
+};
+
+export type ResolvePayoutResult = {
+  ok: true;
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
 };
 
 export type VerifyPayoutResult = {
@@ -23,10 +35,13 @@ export type VerifyPayoutResult = {
 export const FALLBACK_BANKS: PayoutBank[] = [...NIGERIAN_BANKS];
 
 export function payoutDisplayName(account: {
+  accountName?: string;
   firstName: string;
   middleName: string;
   lastName: string;
 }): string {
+  const full = account.accountName?.trim();
+  if (full) return full;
   return [account.firstName, account.middleName, account.lastName]
     .map((part) => part.trim())
     .filter(Boolean)
@@ -47,14 +62,25 @@ export async function listPayoutBanks(token: string) {
   return result.items.length > 0 ? result.items : [...FALLBACK_BANKS];
 }
 
+export async function resolvePayoutAccount(
+  token: string,
+  body: {
+    accountNumber: string;
+    bankCode: string;
+  },
+) {
+  return apiFetch<ResolvePayoutResult>("/sellers/payout-account/resolve", {
+    method: "POST",
+    token,
+    body,
+  });
+}
+
 export async function verifyPayoutAccount(
   token: string,
   body: {
     accountNumber: string;
     bankCode: string;
-    firstName: string;
-    middleName: string;
-    lastName: string;
   },
 ) {
   return apiFetch<VerifyPayoutResult>("/sellers/payout-account/verify", {

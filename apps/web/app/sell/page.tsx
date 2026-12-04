@@ -28,10 +28,10 @@ import {
   getPayoutSetup,
   listPayoutBanks,
   payoutDisplayName,
-  verifyPayoutAccount,
   type PayoutAccountView,
   type PayoutBank,
 } from "../../lib/payout";
+import { BankAccountForm } from "../../components/BankAccountForm";
 import {
   areaChoices,
   FALLBACK_AREAS,
@@ -245,11 +245,6 @@ export default function SellPage() {
   ]);
   const [bankReady, setBankReady] = useState(false);
   const [bankEditing, setBankEditing] = useState(false);
-  const [bankCode, setBankCode] = useState("");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [legalFirst, setLegalFirst] = useState("");
-  const [legalMiddle, setLegalMiddle] = useState("");
-  const [legalLast, setLegalLast] = useState("");
   const [cities, setCities] = useState<RegionCity[]>([]);
   const [city, setCity] = useState("Lagos");
 
@@ -895,65 +890,18 @@ export default function SellPage() {
     setStep(next);
   }
 
-  async function saveBank() {
+  function handleBankSaved(account: PayoutAccountView, warning?: string) {
     setError(null);
-    if (!/^\d{10}$/.test(accountNumber)) {
-      setError("Enter a 10-digit account number.");
-      return;
+    setPayoutAccount(account);
+    setBankEditing(false);
+    if (warning) setToast(warning);
+    const token = getAccessToken();
+    if (listingId && token) {
+      void patchListing(listingId, token, { sellWizardStep: "publish" }).catch(
+        () => {},
+      );
     }
-    if (!bankCode) {
-      setError("Choose your bank.");
-      return;
-    }
-    if (!legalFirst.trim() || !legalLast.trim()) {
-      setError("Enter your first and last name.");
-      return;
-    }
-    setBusy(true);
-    const bankName =
-      payoutBanks.find((bank) => bank.code === bankCode)?.name ?? bankCode;
-    console.log("[Where should we pay you] bank verification request", {
-      bankCode,
-      bankName,
-      accountNumberLast4: accountNumber.slice(-4),
-      firstName: legalFirst.trim(),
-      lastName: legalLast.trim(),
-    });
-    try {
-      const token = tokenOrThrow();
-      const result = await verifyPayoutAccount(token, {
-        accountNumber,
-        bankCode,
-        firstName: legalFirst.trim(),
-        middleName: legalMiddle.trim(),
-        lastName: legalLast.trim(),
-      });
-      console.log("[Where should we pay you] bank verification result", {
-        ok: result.ok,
-        verifiedAt: result.account.verifiedAt,
-        bankName: result.account.bankName,
-        accountNumberMasked: result.account.accountNumberMasked,
-        warning: result.warning,
-      });
-      setPayoutAccount(result.account);
-      setBankEditing(false);
-      if (result.warning) setToast(result.warning);
-      if (listingId) {
-        void patchListing(listingId, token, { sellWizardStep: "publish" }).catch(
-          () => {},
-        );
-      }
-      setStep("publish");
-    } catch (err) {
-      console.log("[Where should we pay you] bank verification failed", {
-        bankCode,
-        bankName,
-        message: err instanceof ApiError ? err.message : String(err),
-      });
-      setError(err instanceof ApiError ? err.message : "Could not save the account");
-    } finally {
-      setBusy(false);
-    }
+    setStep("publish");
   }
 
   function finishPublish(live: PublicListing) {
@@ -1801,94 +1749,20 @@ export default function SellPage() {
                   >
                     Use a different account
                   </button>
-                </>
-              ) : (
-                <div className="mt-8 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5 sm:p-6">
-                  <div className="flex flex-col gap-5">
-                    <label className="block text-sm font-medium">
-                      Bank name
-                      <select
-                        value={bankCode}
-                        onChange={(e) => setBankCode(e.target.value)}
-                        className="mt-2 w-full rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-                      >
-                        <option value="">Select a bank</option>
-                        {payoutBanks.map((bank) => (
-                          <option key={bank.code} value={bank.code}>
-                            {bank.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <Input
-                      label="Account number"
-                      inputMode="numeric"
-                      value={accountNumber}
-                      maxLength={10}
-                      onChange={(e) =>
-                        setAccountNumber(
-                          e.target.value.replace(/\D/g, "").slice(0, 10),
-                        )
-                      }
-                    />
-                    <Input
-                      label="First name"
-                      value={legalFirst}
-                      onChange={(e) => setLegalFirst(e.target.value)}
-                      autoComplete="given-name"
-                    />
-                    <Input
-                      label="Middle name (optional)"
-                      value={legalMiddle}
-                      onChange={(e) => setLegalMiddle(e.target.value)}
-                      autoComplete="additional-name"
-                    />
-                    <Input
-                      label="Last name"
-                      value={legalLast}
-                      onChange={(e) => setLegalLast(e.target.value)}
-                      autoComplete="family-name"
-                    />
-                  </div>
-                  {payoutAccount ? (
-                    <button
-                      type="button"
-                      className="mt-5 text-sm font-medium text-[var(--rw-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-                      onClick={() => {
-                        setError(null);
-                        setBankEditing(false);
-                      }}
-                    >
-                      Cancel and use saved account
-                    </button>
+                  {error ? (
+                    <p className="mt-4 text-sm text-[var(--rw-error)]" role="alert">
+                      {error}
+                    </p>
                   ) : null}
-                </div>
-              )}
-              {error ? (
-                <p className="mt-4 text-sm text-[var(--rw-error)]" role="alert">
-                  {error}
-                </p>
-              ) : null}
-              {bankReady ? (
-                <div className="mt-10 flex gap-3">
-                  <Button
-                    variant="secondary"
-                    className="flex-1"
-                    onClick={() => goBack("fulfilment")}
-                    disabled={busy}
-                  >
-                    Back
-                  </Button>
-                  {bankEditing || !payoutAccount ? (
+                  <div className="mt-10 flex gap-3">
                     <Button
-                      variant="primary"
+                      variant="secondary"
                       className="flex-1"
+                      onClick={() => goBack("fulfilment")}
                       disabled={busy}
-                      onClick={() => void saveBank()}
                     >
-                      {busy ? "Verifying…" : "Save account"}
+                      Back
                     </Button>
-                  ) : (
                     <Button
                       variant="primary"
                       className="flex-1"
@@ -1897,9 +1771,27 @@ export default function SellPage() {
                     >
                       Continue
                     </Button>
-                  )}
-                </div>
-              ) : null}
+                  </div>
+                </>
+              ) : (
+                <BankAccountForm
+                  layout="wizard"
+                  banks={payoutBanks}
+                  disabled={busy}
+                  submitLabel="Save account"
+                  onSaved={handleBankSaved}
+                  onBack={() => goBack("fulfilment")}
+                  onCancel={
+                    payoutAccount
+                      ? () => {
+                          setError(null);
+                          setBankEditing(false);
+                        }
+                      : undefined
+                  }
+                  cancelLabel="Cancel and use saved account"
+                />
+              )}
             </section>
           ) : null}
 

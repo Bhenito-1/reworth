@@ -24,6 +24,11 @@ export class SellerPayoutController {
     return { account };
   }
 
+  @Post('payout-account/resolve')
+  resolve(@Body() dto: VerifyPayoutAccountDto) {
+    return this.payouts.resolve(dto);
+  }
+
   @Post('payout-account/verify')
   verify(@CurrentUser() user: AuthUser, @Body() dto: VerifyPayoutAccountDto) {
     return this.payouts.verify(user.id, dto);

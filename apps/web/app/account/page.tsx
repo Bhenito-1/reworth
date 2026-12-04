@@ -21,10 +21,14 @@ import {
 import { brandPublic } from "../../lib/brand";
 import { verifyNin } from "../../lib/identity";
 import {
+  FALLBACK_BANKS,
   getPayoutSetup,
+  listPayoutBanks,
   payoutDisplayName,
   type PayoutAccountView,
+  type PayoutBank,
 } from "../../lib/payout";
+import { BankAccountForm } from "../../components/BankAccountForm";
 import { getRegion, listRegions, type RegionCity } from "../../lib/region";
 import { saveMyDeliveryAddress } from "../../lib/delivery-address";
 import type { DeviceRow, MeResponse } from "../../lib/types";
@@ -109,6 +113,11 @@ export default function AccountPage() {
   const [saving, setSaving] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [payout, setPayout] = useState<PayoutAccountView | null>(null);
+  const [payoutBanks, setPayoutBanks] = useState<PayoutBank[]>([
+    ...FALLBACK_BANKS,
+  ]);
+  const [bankEditing, setBankEditing] = useState(false);
+  const [bankSaveOk, setBankSaveOk] = useState(false);
   const [nin, setNin] = useState("");
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
@@ -128,11 +137,12 @@ export default function AccountPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [profile, deviceRes, regions, payoutSetup] = await Promise.all([
+      const [profile, deviceRes, regions, payoutSetup, banks] = await Promise.all([
         apiFetch<MeResponse>("/me", { token }),
         apiFetch<{ devices: DeviceRow[] }>("/me/devices", { token }),
         listRegions().catch(() => [] as RegionCity[]),
         getPayoutSetup(token).catch(() => ({ account: null })),
+        listPayoutBanks(token).catch(() => [...FALLBACK_BANKS]),
       ]);
       setMe(profile);
       const d = profile.deliveryAddress;
@@ -141,6 +151,8 @@ export default function AccountPage() {
         setDeliveryArea(d.community);
       }
       setPayout(payoutSetup.account);
+      setPayoutBanks([...banks].sort((a, b) => a.name.localeCompare(b.name)));
+      setBankEditing(false);
       setDisplayName(profile.profile?.displayName ?? "");
       const pref = profile.profile?.preferredCommunity?.trim() ?? "";
       setCommunity(pref);
@@ -659,27 +671,61 @@ export default function AccountPage() {
                   View wallet
                 </Link>
               </p>
-              {payout ? (
-                <dl className="grid gap-3 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-6 text-sm">
-                  <div>
-                    <dt className="text-[var(--rw-ink-muted)]">Name on account</dt>
-                    <dd className="mt-0.5 font-medium">{payoutDisplayName(payout)}</dd>
+              {payout && !bankEditing ? (
+                <div className="rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-6">
+                  <dl className="grid gap-3 text-sm">
+                    <div>
+                      <dt className="text-[var(--rw-ink-muted)]">Name on account</dt>
+                      <dd className="mt-0.5 font-medium">{payoutDisplayName(payout)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[var(--rw-ink-muted)]">Bank</dt>
+                      <dd className="mt-0.5 font-medium">{payout.bankName}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[var(--rw-ink-muted)]">Account number</dt>
+                      <dd className="mt-0.5 font-medium tracking-wide">
+                        {payout.accountNumberMasked}
+                      </dd>
+                    </div>
+                  </dl>
+                  {bankSaveOk ? (
+                    <p className="mt-4 text-sm text-[var(--rw-success)]" role="status">
+                      Bank details saved.
+                    </p>
+                  ) : null}
+                  <div className="mt-5">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setBankSaveOk(false);
+                        setBankEditing(true);
+                      }}
+                    >
+                      Change bank account
+                    </Button>
                   </div>
-                  <div>
-                    <dt className="text-[var(--rw-ink-muted)]">Bank</dt>
-                    <dd className="mt-0.5 font-medium">{payout.bankName}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--rw-ink-muted)]">Account number</dt>
-                    <dd className="mt-0.5 font-medium tracking-wide">
-                      {payout.accountNumberMasked}
-                    </dd>
-                  </div>
-                </dl>
+                </div>
               ) : (
-                <EmptyState
-                  title="No bank account yet"
-                  description="Bank details appear here after you save a payout account while selling."
+                <BankAccountForm
+                  layout="card"
+                  banks={payoutBanks}
+                  submitLabel="Save bank details"
+                  onSaved={(account) => {
+                    setPayout(account);
+                    setBankEditing(false);
+                    setBankSaveOk(true);
+                  }}
+                  onCancel={
+                    payout
+                      ? () => {
+                          setBankEditing(false);
+                        }
+                      : undefined
+                  }
+                  cancelLabel="Cancel"
                 />
               )}
             </section>
