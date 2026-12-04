@@ -2,23 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { SellerPayoutController } from './seller-payout.controller';
 import { SellerPayoutService } from './seller-payout.service';
-import {
-  ACCOUNT_NAME_ENQUIRY,
-  type AccountNameEnquiry,
-} from './nibss-name-enquiry.provider';
-import { MockNibssNameEnquiry } from './mock-nibss-name-enquiry';
-import { PaystackAccountResolveAdapter } from './paystack-account-resolve.adapter';
-
-function accountNameProvider(config: ConfigService): AccountNameEnquiry {
-  const mode = (
-    config.get<string>('ACCOUNT_NAME_PROVIDER') ?? 'mock'
-  ).trim()
-    .toLowerCase();
-  if (mode === 'paystack') {
-    return new PaystackAccountResolveAdapter(config);
-  }
-  return new MockNibssNameEnquiry();
-}
+import { ACCOUNT_NAME_ENQUIRY } from './nibss-name-enquiry.provider';
+import { accountNameProvider } from './account-name-provider';
 
 @Module({
   imports: [ConfigModule],
@@ -27,7 +12,7 @@ function accountNameProvider(config: ConfigService): AccountNameEnquiry {
     SellerPayoutService,
     {
       provide: ACCOUNT_NAME_ENQUIRY,
-      useFactory: accountNameProvider,
+      useFactory: (config: ConfigService) => accountNameProvider(config),
       inject: [ConfigService],
     },
   ],
