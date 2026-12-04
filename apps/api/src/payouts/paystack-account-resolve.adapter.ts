@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   NameEnquiryInput,
@@ -23,6 +24,8 @@ type Attempt = {
  * A sk_test_ key is for local checks only and must not be used in production.
  */
 export class PaystackAccountResolveAdapter implements AccountNameEnquiry {
+  private readonly logger = new Logger(PaystackAccountResolveAdapter.name);
+
   constructor(private readonly config: ConfigService) {}
 
   async enquire(input: NameEnquiryInput): Promise<NameEnquiryResult> {
@@ -90,6 +93,7 @@ export class PaystackAccountResolveAdapter implements AccountNameEnquiry {
     if (response.ok && body?.status && accountName) {
       return { found: true, accountName };
     }
+    this.logFailure('bank/resolve', bankCode, response, body);
     return {
       found: false,
       stop: response.status === 401 || response.status === 403,
@@ -122,10 +126,25 @@ export class PaystackAccountResolveAdapter implements AccountNameEnquiry {
     if (response.ok && body?.status && accountName) {
       return { found: true, accountName };
     }
+    this.logFailure('transferrecipient', bankCode, response, body);
     return {
       found: false,
       message,
     };
+  }
+
+  /** Logs status and Paystack's message (never the key or full account number). */
+  private logFailure(
+    endpoint: string,
+    bankCode: string,
+    response: Response,
+    body: { status?: boolean; message?: string } | null,
+  ): void {
+    this.logger.warn(
+      `Paystack ${endpoint} failed · bank=${bankCode} · http=${response.status} · ` +
+        `content-type=${response.headers?.get?.('content-type') ?? 'none'} · ` +
+        `json=${body ? 'yes' : 'no'} · status=${String(body?.status)} · message=${body?.message ?? 'none'}`,
+    );
   }
 
   private paystack(
