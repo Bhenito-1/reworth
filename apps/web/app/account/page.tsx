@@ -1,10 +1,43 @@
 "use client";
 
-import { BrandMark } from "@/components/BrandMark";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, EmptyState, Input, Skeleton } from "@reworth/ui-web";
+import {
+  App as AntdApp,
+  Avatar,
+  Button,
+  Card,
+  Result,
+  Segmented,
+  Skeleton,
+  Tag,
+} from "antd";
+import {
+  ArrowRightOutlined,
+  BankOutlined,
+  CarOutlined,
+  CrownOutlined,
+  DollarCircleOutlined,
+  EditOutlined,
+  EnvironmentOutlined,
+  FileTextOutlined,
+  IdcardOutlined,
+  InboxOutlined,
+  LaptopOutlined,
+  LineChartOutlined,
+  SafetyCertificateFilled,
+  SafetyCertificateOutlined,
+  SafetyOutlined,
+  ScanOutlined,
+  ShopOutlined,
+  StarFilled,
+  StarOutlined,
+  TeamOutlined,
+  UsergroupAddOutlined,
+  WalletOutlined,
+} from "@ant-design/icons";
+import { formatNgn } from "@reworth/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import {
   forceLandingRedirect,
@@ -15,11 +48,8 @@ import {
 import {
   areaChoices,
   FALLBACK_AREAS,
-  lagosPilotAreaChoices,
   type AreaChoice,
 } from "../../lib/areas";
-import { brandPublic } from "../../lib/brand";
-import { verifyNin } from "../../lib/identity";
 import {
   FALLBACK_BANKS,
   getPayoutSetup,
@@ -28,104 +58,93 @@ import {
   type PayoutAccountView,
   type PayoutBank,
 } from "../../lib/payout";
-import { BankAccountForm } from "../../components/BankAccountForm";
 import { getRegion, listRegions, type RegionCity } from "../../lib/region";
-import { saveMyDeliveryAddress } from "../../lib/delivery-address";
+import {
+  isCancelledOrder,
+  isDeliveredOrder,
+  isSwapOrder,
+  listOrders,
+} from "../../lib/orders";
+import { getPublicProfile, type PublicProfile } from "../../lib/trust";
+import { getSellerWallet, type SellerWallet } from "../../lib/wallet";
 import type { DeviceRow, MeResponse } from "../../lib/types";
-import { DeleteAccountConfirmModal } from "../../components/DeleteAccountConfirmModal";
+import {
+  AccountShell,
+  getMemberInitials,
+} from "../../components/account/AccountShell";
+import {
+  AccountDeleteModal,
+  BankDetailsModal,
+  DeliveryAddressModal,
+  EditProfileModal,
+  VerificationModal,
+} from "../../components/account/AccountModals";
 
-const ACCOUNT_LINKS: {
+type ToolGroup = "ai" | "commerce" | "community";
+type FilterValue = "all" | ToolGroup;
+
+type WorkspaceTool = {
   href: string;
   label: string;
-  icon: keyof typeof brandPublic;
-}[] = [
-  { href: "/ask", label: "Ask ReWorth", icon: "actionChat" },
-  { href: "/worth", label: "Worth", icon: "actionOffer" },
-  { href: "/consign", label: "Consign", icon: "actionDelivery" },
-  { href: "/account/communities", label: "Communities", icon: "invite" },
-  { href: "/sell/analytics", label: "Seller analytics", icon: "actionSell" },
-  { href: "/selling/wallet", label: "Wallet", icon: "securePayment" },
-  { href: "/pro", label: "Pro seller", icon: "verifiedSeller" },
-  { href: "/corporate", label: "Corporate", icon: "movingSale" },
-  { href: "/partner", label: "Partner", icon: "identityChecked" },
-  { href: "/referrals", label: "Referrals", icon: "invite" },
-  { href: "/orders", label: "Orders", icon: "actionBuy" },
-  { href: "/room-scan", label: "Room scan", icon: "actionSave" },
-];
+  description: string;
+  group: ToolGroup;
+  icon: ReactNode;
+  tone: "primary" | "secondary" | "tertiary";
+  badge?: string;
+};
 
-const moduleLinkClass =
-  "flex min-w-0 items-center gap-2.5 rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-3 py-2.5 text-sm font-medium leading-tight text-[var(--rw-ink)] shadow-[0_1px_2px_rgba(15,12,8,0.04)] transition-all duration-200 hover:border-[var(--rw-accent)]/70 hover:bg-[var(--rw-bg)] hover:shadow-[0_2px_8px_rgba(15,12,8,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)] active:scale-[0.99]";
+function toneStyles(tone: WorkspaceTool["tone"]) {
+  if (tone === "primary") {
+    return { backgroundColor: "#ffdbce", color: "#9e3d0c" };
+  }
+  if (tone === "secondary") {
+    return { backgroundColor: "#d0e1fc", color: "#4f6076" };
+  }
+  return { backgroundColor: "#ffdcc4", color: "#8b4c11" };
+}
 
-const formPrimaryBtnClass =
-  "self-start min-w-[8.5rem] px-4 font-medium shadow-[0_1px_2px_rgba(15,12,8,0.08)]";
-
-function VerificationBadges({
-  levels,
-  identityBadge,
-}: {
-  levels: MeResponse["verificationLevels"];
-  identityBadge: boolean;
-}) {
-  const items = [
-    { key: "L1", label: "L1 Phone", ok: levels.L1_PHONE },
-    { key: "L2", label: "L2 Email", ok: levels.L2_EMAIL },
-    {
-      key: "L3",
-      label: identityBadge ? "L3 Identity Verified ✓" : "L3 Identity",
-      ok: levels.L3_IDENTITY,
-    },
-  ];
-
-  return (
-    <ul className="flex flex-wrap gap-2" aria-label="Verification status">
-      {items.map((item) => (
-        <li key={item.key}>
-          <span
-            className={[
-              "inline-flex items-center rounded-[var(--rw-radius)] px-3 py-1.5 text-sm font-medium",
-              item.ok
-                ? "bg-[var(--rw-success-muted)] text-[var(--rw-success)]"
-                : "bg-[var(--rw-bg-elevated)] text-[var(--rw-ink-muted)] border border-[var(--rw-border)]",
-            ].join(" ")}
-          >
-            {item.label}
-            {item.ok && item.key !== "L3" ? " ✓" : null}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
+function formatCompactNgn(amountKobo: number): string {
+  const naira = amountKobo / 100;
+  if (naira >= 1000) {
+    const k = naira / 1000;
+    const formatted = Number.isInteger(k) ? k.toFixed(0) : k.toFixed(1);
+    return `₦${formatted}k`;
+  }
+  return formatNgn({ amountKobo });
 }
 
 export default function AccountPage() {
   const router = useRouter();
+  const { message } = AntdApp.useApp();
+
   const [me, setMe] = useState<MeResponse | null>(null);
-  const [devices, setDevices] = useState<DeviceRow[] | null>(null);
+  const [devices, setDevices] = useState<DeviceRow[]>([]);
+  const [publicProfile, setPublicProfile] = useState<PublicProfile | null>(null);
+  const [wallet, setWallet] = useState<SellerWallet | null>(null);
+  const [swapsCount, setSwapsCount] = useState(0);
+  const [activeOrdersCount, setActiveOrdersCount] = useState(0);
+  const [co2SavedKg, setCo2SavedKg] = useState(0);
+
   const [displayName, setDisplayName] = useState("");
   const [community, setCommunity] = useState("");
   const [cities, setCities] = useState<RegionCity[]>([]);
   const [city, setCity] = useState("");
   const [areas, setAreas] = useState<AreaChoice[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveOk, setSaveOk] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [busyAction, setBusyAction] = useState<string | null>(null);
+
   const [payout, setPayout] = useState<PayoutAccountView | null>(null);
   const [payoutBanks, setPayoutBanks] = useState<PayoutBank[]>([
     ...FALLBACK_BANKS,
   ]);
-  const [bankEditing, setBankEditing] = useState(false);
-  const [bankSaveOk, setBankSaveOk] = useState(false);
-  const [nin, setNin] = useState("");
-  const [verifyBusy, setVerifyBusy] = useState(false);
-  const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [deliveryLine1, setDeliveryLine1] = useState("");
-  const [deliveryArea, setDeliveryArea] = useState("");
-  const [deliverySaveOk, setDeliverySaveOk] = useState(false);
-  const [deliverySaveError, setDeliverySaveError] = useState<string | null>(null);
-  const [deliverySaving, setDeliverySaving] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [toolFilter, setToolFilter] = useState<FilterValue>("all");
+
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [verifyModalOpen, setVerifyModalOpen] = useState(false);
+  const [addressModalOpen, setAddressModalOpen] = useState(false);
+  const [bankModalOpen, setBankModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -137,27 +156,40 @@ export default function AccountPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [profile, deviceRes, regions, payoutSetup, banks] = await Promise.all([
-        apiFetch<MeResponse>("/me", { token }),
-        apiFetch<{ devices: DeviceRow[] }>("/me/devices", { token }),
-        listRegions().catch(() => [] as RegionCity[]),
-        getPayoutSetup(token).catch(() => ({ account: null })),
-        listPayoutBanks(token).catch(() => [...FALLBACK_BANKS]),
-      ]);
+      const [profile, deviceRes, regions, payoutSetup, banks, walletRes, ordersRes] =
+        await Promise.all([
+          apiFetch<MeResponse>("/me", { token }),
+          apiFetch<{ devices: DeviceRow[] }>("/me/devices", { token }),
+          listRegions().catch(() => [] as RegionCity[]),
+          getPayoutSetup(token).catch(() => ({ account: null })),
+          listPayoutBanks(token).catch(() => [...FALLBACK_BANKS]),
+          getSellerWallet(token).catch(() => null),
+          listOrders(token).catch(() => []),
+        ]);
+
       setMe(profile);
-      const d = profile.deliveryAddress;
-      if (d) {
-        setDeliveryLine1(d.line1);
-        setDeliveryArea(d.community);
-      }
       setPayout(payoutSetup.account);
       setPayoutBanks([...banks].sort((a, b) => a.name.localeCompare(b.name)));
-      setBankEditing(false);
       setDisplayName(profile.profile?.displayName ?? "");
       const pref = profile.profile?.preferredCommunity?.trim() ?? "";
       setCommunity(pref);
       setDevices(deviceRes.devices.slice(0, 1));
       setCities(regions);
+      setWallet(walletRes);
+
+      const nonCancelledOrders = ordersRes.filter((o) => !isCancelledOrder(o));
+      const swaps = nonCancelledOrders.filter((o) => isSwapOrder(o)).length;
+      const active = nonCancelledOrders.filter((o) => !isDeliveredOrder(o)).length;
+      const delivered = nonCancelledOrders.filter((o) =>
+        isDeliveredOrder(o),
+      ).length;
+      setSwapsCount(swaps);
+      setActiveOrdersCount(active);
+      setCo2SavedKg(delivered * 0.7);
+
+      const pub = await getPublicProfile(profile.id, token).catch(() => null);
+      setPublicProfile(pub);
+
       let matched = "";
       for (const region of regions) {
         const detail = await getRegion(region.key).catch(() => null);
@@ -165,7 +197,10 @@ export default function AccountPage() {
           detail?.areas && detail.areas.length > 0
             ? detail.areas
             : (FALLBACK_AREAS[region.key] ?? []);
-        if (pref && areaChoices(region.key, source).some((area) => area.value === pref)) {
+        if (
+          pref &&
+          areaChoices(region.key, source).some((area) => area.value === pref)
+        ) {
           matched = region.key;
           break;
         }
@@ -208,124 +243,6 @@ export default function AccountPage() {
     };
   }, [city]);
 
-  const savedName = (me?.profile?.displayName ?? "").trim();
-  const savedCommunity = (me?.profile?.preferredCommunity ?? "").trim();
-  const areaChanged =
-    community.trim().length > 0 && community.trim() !== savedCommunity;
-  const profileDirty = displayName.trim() !== savedName || areaChanged;
-
-  const savedDeliveryLine1 = (me?.deliveryAddress?.line1 ?? "").trim();
-  const savedDeliveryArea = (me?.deliveryAddress?.community ?? "").trim();
-  const deliveryDirty =
-    deliveryLine1.trim() !== savedDeliveryLine1 ||
-    deliveryArea.trim() !== savedDeliveryArea;
-
-  async function onVerifyNin(e: FormEvent) {
-    e.preventDefault();
-    setVerifyError(null);
-    const token = getAccessToken();
-    if (!token || me?.verificationLevels.L3_IDENTITY) return;
-    const digits = nin.replace(/\D/g, "");
-    if (!/^\d{11}$/.test(digits)) {
-      setVerifyError("Enter your 11-digit NIN.");
-      return;
-    }
-    setVerifyBusy(true);
-    try {
-      const result = await verifyNin(token, digits);
-      setNin("");
-      if (!result.identityVerifiedBadge) {
-        setVerifyError("Identity check was not approved.");
-        return;
-      }
-      setMe((current) =>
-        current
-          ? {
-              ...current,
-              identityVerifiedBadge: true,
-              verificationLevels: {
-                ...current.verificationLevels,
-                L3_IDENTITY: true,
-              },
-            }
-          : current,
-      );
-    } catch (err) {
-      setNin("");
-      setVerifyError(
-        err instanceof ApiError ? err.message : "Identity check failed.",
-      );
-    } finally {
-      setVerifyBusy(false);
-    }
-  }
-
-  async function onSaveDelivery(e: FormEvent) {
-    e.preventDefault();
-    setDeliverySaveError(null);
-    setDeliverySaveOk(false);
-    const token = getAccessToken();
-    if (!token) return;
-    if (!deliveryDirty) return;
-    if (!deliveryLine1.trim() || !deliveryArea.trim()) {
-      setDeliverySaveError("Street and area are required");
-      return;
-    }
-    setDeliverySaving(true);
-    try {
-      const saved = await saveMyDeliveryAddress(token, {
-        line1: deliveryLine1.trim(),
-        city: "Lagos",
-        community: deliveryArea.trim(),
-      });
-      setMe((m) => (m ? { ...m, deliveryAddress: saved } : m));
-      setDeliverySaveOk(true);
-    } catch (err) {
-      setDeliverySaveError(
-        err instanceof ApiError ? err.message : "Could not save address",
-      );
-    } finally {
-      setDeliverySaving(false);
-    }
-  }
-
-  async function onSave(e: FormEvent) {
-    e.preventDefault();
-    setSaveError(null);
-    setSaveOk(false);
-    const token = getAccessToken();
-    if (!token) return;
-
-    if (!profileDirty) return;
-    const name = displayName.trim();
-    if (!name) {
-      setSaveError("Display name is required");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const updated = await apiFetch<MeResponse>("/me", {
-        method: "PATCH",
-        token,
-        body: {
-          displayName: name,
-          ...(community.trim()
-            ? { preferredCommunity: community.trim() }
-            : {}),
-        },
-      });
-      setMe(updated);
-      setSaveOk(true);
-    } catch (err) {
-      setSaveError(
-        err instanceof ApiError ? err.message : "Save failed.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
   function signOut() {
     setBusyAction("logout");
     signOutAndGoLanding({ refreshToken: getRefreshToken() });
@@ -340,465 +257,981 @@ export default function AccountPage() {
       setDeleteModalOpen(false);
       forceLandingRedirect();
     } catch (err) {
-      setSaveError(
+      message.error(
         err instanceof ApiError ? err.message : "Could not delete account.",
       );
       setBusyAction(null);
     }
   }
 
+  const walletBalanceKobo = wallet
+    ? wallet.escrowKobo + wallet.sendingKobo
+    : 0;
+  const walletFormatted = formatNgn({ amountKobo: walletBalanceKobo });
+
+  const allTools: WorkspaceTool[] = useMemo(() => {
+    const tools: WorkspaceTool[] = [
+      {
+        href: "/ask",
+        label: "Ask ReWorth",
+        description:
+          "AI assistant for swap ideas, pricing, and Lagos meetup spots.",
+        group: "ai",
+        icon: <StarOutlined style={{ fontSize: 19 }} />,
+        tone: "primary",
+      },
+      {
+        href: "/worth",
+        label: "Worth",
+        description: "Check fair Naira resale and swap value before listing.",
+        group: "ai",
+        icon: <DollarCircleOutlined style={{ fontSize: 19 }} />,
+        tone: "tertiary",
+      },
+      {
+        href: "/consign",
+        label: "Consign",
+        description:
+          "Let vetted curators price, photograph, and sell for you.",
+        group: "commerce",
+        icon: <InboxOutlined style={{ fontSize: 19 }} />,
+        tone: "secondary",
+      },
+      {
+        href: "/account/communities",
+        label: "Communities",
+        description: "Join Surulere, Yaba, and Lekki neighborhood circles.",
+        group: "community",
+        icon: <TeamOutlined style={{ fontSize: 19 }} />,
+        tone: "primary",
+      },
+      {
+        href: "/sell/analytics",
+        label: "Seller analytics",
+        description:
+          "Track listing views, watchlist saves, and offer velocity.",
+        group: "commerce",
+        icon: <LineChartOutlined style={{ fontSize: 19 }} />,
+        tone: "secondary",
+      },
+      {
+        href: "/selling/wallet",
+        label: "Wallet",
+        description: "Manage escrow payouts and instant Naira withdrawals.",
+        group: "commerce",
+        icon: <WalletOutlined style={{ fontSize: 19 }} />,
+        tone: "tertiary",
+        badge: walletBalanceKobo > 0 ? walletFormatted : undefined,
+      },
+      {
+        href: "/pro",
+        label: "Pro seller",
+        description:
+          "Unlock bulk listing tools and priority search placement.",
+        group: "commerce",
+        icon: <CrownOutlined style={{ fontSize: 19 }} />,
+        tone: "primary",
+      },
+      {
+        href: "/corporate",
+        label: "Corporate",
+        description: "Circulate surplus office tech and studio furniture.",
+        group: "community",
+        icon: <ShopOutlined style={{ fontSize: 19 }} />,
+        tone: "secondary",
+      },
+      {
+        href: "/partner",
+        label: "Partner",
+        description: "Host verified peer-to-peer cafe meetup spots in Lagos.",
+        group: "community",
+        icon: <SafetyOutlined style={{ fontSize: 19 }} />,
+        tone: "tertiary",
+      },
+      {
+        href: "/referrals",
+        label: "Referrals",
+        description: "Invite friends in Lagos to build trusted swap circles.",
+        group: "community",
+        icon: <UsergroupAddOutlined style={{ fontSize: 19 }} />,
+        tone: "primary",
+      },
+      {
+        href: "/orders",
+        label: "Orders",
+        description: "Track upcoming meetups, milestones, and deliveries.",
+        group: "commerce",
+        icon: <FileTextOutlined style={{ fontSize: 19 }} />,
+        tone: "secondary",
+        badge:
+          activeOrdersCount > 0 ? `${activeOrdersCount} Active` : undefined,
+      },
+      {
+        href: "/room-scan",
+        label: "Room scan",
+        description: "Scan a shelf or studio to auto-draft item listings.",
+        group: "ai",
+        icon: <ScanOutlined style={{ fontSize: 19 }} />,
+        tone: "tertiary",
+      },
+    ];
+
+    if (me?.isDeliveryDriver) {
+      tools.unshift({
+        href: "/driver",
+        label: "Driver runs",
+        description: "View assigned pickups and delivery milestones.",
+        group: "commerce",
+        icon: <CarOutlined style={{ fontSize: 19 }} />,
+        tone: "primary",
+      });
+    }
+
+    return tools;
+  }, [activeOrdersCount, me?.isDeliveryDriver, walletBalanceKobo, walletFormatted]);
+
+  const filteredTools = useMemo(() => {
+    if (toolFilter === "all") return allTools;
+    return allTools.filter((tool) => tool.group === toolFilter);
+  }, [allTools, toolFilter]);
+
+  const heroName = me?.profile?.displayName ?? "Member";
+  const initials = getMemberInitials(heroName);
+  const stateLabel =
+    cities.find((c) => c.key === city)?.displayName || "Lagos";
+  const areaLabel = me?.profile?.preferredCommunity?.trim() || "";
+  const locationText = areaLabel ? `${areaLabel}, ${stateLabel}` : stateLabel;
+
+  const verificationLabel = me?.verificationLevels.L3_IDENTITY
+    ? "L3 Identity Verified"
+    : me?.verificationLevels.L2_EMAIL
+      ? "L2 Email Verified"
+      : me?.verificationLevels.L1_PHONE
+        ? "L1 Phone Verified"
+        : "Verification Pending";
+
+  const shortVerificationLabel = me?.verificationLevels.L3_IDENTITY
+    ? "L3 ✓"
+    : me?.verificationLevels.L2_EMAIL
+      ? "L2 ✓"
+      : me?.verificationLevels.L1_PHONE
+        ? "L1 ✓"
+        : "Verify";
+
+  const verificationSummary = me?.verificationLevels.L3_IDENTITY
+    ? "L3 Identity Verified ✓"
+    : `${me?.verificationLevels.L2_EMAIL ? "L2 Email ✓" : me?.verificationLevels.L1_PHONE ? "L1 Phone ✓" : "Unverified"} • L3 NIN pending`;
+
+  const addressSummary = me?.deliveryAddress
+    ? `${me.deliveryAddress.line1}, ${me.deliveryAddress.community}`
+    : "Not set (Meetup-first active)";
+
+  const ratingLabel =
+    publicProfile?.avgRating != null && publicProfile.reviewCount > 0
+      ? `${publicProfile.avgRating.toFixed(1)} (${publicProfile.successfulTransactions || publicProfile.reviewCount} meetups)`
+      : "New member";
+
   return (
-    <main className="relative min-h-[100dvh] bg-[var(--rw-bg)] text-[var(--rw-ink)]">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 60% 40% at 100% 0%, rgba(217,106,50,0.1), transparent 50%), linear-gradient(180deg, #FCFAF6, #F3F0EA)",
-        }}
-      />
-
-      <div className="relative z-10 mx-auto w-full max-w-2xl px-6 py-10 sm:px-8">
-        <header className="mb-10 flex items-center justify-between gap-4">
-          <Link
-            href="/"
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-          >
-            <BrandMark priority />
-          </Link>
-          <h1 className="text-sm font-medium text-[var(--rw-ink-muted)]">
-            Account
-          </h1>
-        </header>
-
-        {loading ? (
-          <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading account">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-40 w-full" />
+    <AccountShell
+      displayName={me?.profile?.displayName}
+      onOpenSettings={() => {
+        if (me) setProfileModalOpen(true);
+      }}
+      onSignOut={signOut}
+    >
+      {loading ? (
+        <div
+          className="flex flex-col gap-6"
+          aria-busy="true"
+          aria-label="Loading account"
+        >
+          <Card className="rw-account-surface-card">
+            <Skeleton avatar={{ size: 72 }} active paragraph={{ rows: 2 }} />
+          </Card>
+          <div className="rw-account-split">
+            <Card className="rw-account-surface-card rw-account-split-workspace">
+              <Skeleton active paragraph={{ rows: 6 }} />
+            </Card>
+            <Card className="rw-account-surface-card rw-account-split-payouts">
+              <Skeleton active paragraph={{ rows: 4 }} />
+            </Card>
           </div>
-        ) : loadError ? (
-          <EmptyState
+        </div>
+      ) : loadError ? (
+        <Card className="rw-account-surface-card">
+          <Result
+            status="warning"
             title="Couldn’t load account"
-            description={loadError}
-            action={
-              <Button variant="secondary" onClick={() => void load()}>
+            subTitle={loadError}
+            extra={
+              <Button type="primary" onClick={() => void load()}>
                 Retry
               </Button>
             }
           />
-        ) : me ? (
-          <div className="flex flex-col gap-10">
-            <section
-              className="flex items-center gap-4"
-              aria-labelledby="account-hero"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={brandPublic.profileAvatar}
-                alt=""
-                className="h-16 w-16 rounded-full object-cover"
-              />
-              <div className="min-w-0">
-                <h2
-                  id="account-hero"
-                  className="text-2xl font-semibold tracking-tight"
-                >
-                  {me.profile?.displayName ?? "Member"}
-                </h2>
-                <p className="mt-1 text-sm text-[var(--rw-ink-muted)]">
-                  {me.profile?.preferredCommunity ?? "Lagos"}
-                  {me.identityVerifiedBadge ? " · Verified" : ""}
-                </p>
-              </div>
-              {me.identityVerifiedBadge ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={brandPublic.verified}
-                  alt="Verified"
-                  className="ml-auto h-7 w-7"
-                />
-              ) : null}
-            </section>
-
-            <nav
-              className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
-              aria-label="Account modules"
-            >
-              {me.isDeliveryDriver ? (
-                <Link
-                  href="/driver"
-                  className={`${moduleLinkClass} border-[var(--rw-accent)] bg-[var(--rw-accent)]/5`}
-                >
-                  <span className="min-w-0">Driver runs</span>
-                </Link>
-              ) : null}
-              {ACCOUNT_LINKS.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={moduleLinkClass}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={brandPublic[item.icon]}
-                    alt=""
-                    className="h-6 w-6 shrink-0 object-contain opacity-90"
-                  />
-                  <span className="min-w-0">{item.label}</span>
-                </Link>
-              ))}
-            </nav>
-
-            <section aria-labelledby="delivery-heading">
-              <h2
-                id="delivery-heading"
-                className="mb-4 text-lg font-semibold tracking-tight"
-              >
-                Delivery address
-              </h2>
-              <form
-                onSubmit={onSaveDelivery}
-                className="flex flex-col gap-4 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-6"
-              >
-                <label className="flex flex-col gap-1.5 text-sm font-medium">
-                  Area
-                  <select
-                    className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-                    value={
-                      lagosPilotAreaChoices().some((a) => a.value === deliveryArea)
-                        ? deliveryArea
-                        : ""
-                    }
-                    onChange={(e) => setDeliveryArea(e.target.value)}
-                    disabled={deliverySaving}
-                    required
-                  >
-                    <option value="">Select an area</option>
-                    {lagosPilotAreaChoices().map((area) => (
-                      <option key={area.value} value={area.value}>
-                        {area.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Input
-                  label="Street / building"
-                  value={deliveryLine1}
-                  onChange={(e) => setDeliveryLine1(e.target.value)}
-                  disabled={deliverySaving}
-                  required
-                />
-                <label className="flex flex-col gap-1.5 text-sm font-medium">
-                  City
-                  <select
-                    className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-                    value="Lagos"
-                    onChange={() => undefined}
-                    disabled={deliverySaving}
-                  >
-                    <option value="Lagos">Lagos</option>
-                  </select>
-                </label>
-                {deliverySaveOk ? (
-                  <p className="text-sm text-[var(--rw-success)]">Address saved.</p>
-                ) : null}
-                {deliverySaveError ? (
-                  <p className="text-sm text-[var(--rw-error)]" role="alert">
-                    {deliverySaveError}
-                  </p>
-                ) : null}
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  className={formPrimaryBtnClass}
-                  disabled={deliverySaving || !deliveryDirty}
-                  aria-busy={deliverySaving}
-                >
-                  {deliverySaving ? "Saving…" : "Save delivery address"}
-                </Button>
-              </form>
-            </section>
-
-            <section aria-labelledby="profile-heading">
-              <h2
-                id="profile-heading"
-                className="mb-4 text-lg font-semibold tracking-tight"
-              >
-                Profile
-              </h2>
-              <form
-                onSubmit={onSave}
-                className="flex flex-col gap-6 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-6"
-                noValidate
-              >
-                {me.memberReference ? (
-                  <div className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5">
-                    <p className="text-sm font-medium">Member ID</p>
-                    <p className="mt-0.5 font-mono text-sm lowercase">
-                      {me.memberReference}
-                    </p>
-                  </div>
-                ) : null}
-                <Input
-                  label="Display name"
-                  name="displayName"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  disabled={saving}
-                  required
-                />
-                <label className="flex flex-col gap-1.5 text-sm font-medium">
-                  State
-                  <select
-                    className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-                    value={city}
-                    onChange={(e) => {
-                      setCity(e.target.value);
-                      setCommunity("");
-                    }}
-                    disabled={saving}
-                  >
-                    <option value="">Select a state</option>
-                    {cities.map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.displayName || c.key}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1.5 text-sm font-medium">
-                  Preferred area
-                  <select
-                    className="rounded-[var(--rw-radius)] border border-[var(--rw-border)] bg-[var(--rw-bg)] px-3 py-2.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
-                    value={areas.some((area) => area.value === community) ? community : ""}
-                    onChange={(e) => setCommunity(e.target.value)}
-                    disabled={saving || !city}
-                  >
-                    <option value="">
-                      {city ? "Select an area" : "Select a state first"}
-                    </option>
-                    {areas.map((area) => (
-                      <option key={area.value} value={area.value}>
-                        {area.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {saveError ? (
-                  <p className="text-sm text-[var(--rw-error)]" role="alert">
-                    {saveError}
-                  </p>
-                ) : null}
-                {saveOk ? (
-                  <p className="text-sm text-[var(--rw-success)]" role="status">
-                    Profile saved.
-                  </p>
-                ) : null}
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  className={formPrimaryBtnClass}
-                  disabled={saving || !profileDirty}
-                  aria-busy={saving}
-                >
-                  {saving ? "Saving…" : "Save changes"}
-                </Button>
-              </form>
-            </section>
-
-            <section aria-labelledby="verify-heading">
-              <h2
-                id="verify-heading"
-                className="mb-3 text-lg font-semibold tracking-tight"
-              >
-                Verification
-              </h2>
-              <VerificationBadges
-                levels={me.verificationLevels}
-                identityBadge={me.identityVerifiedBadge}
-              />
-              <div className="mt-4 rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-6">
-                {me.verificationLevels.L3_IDENTITY ? (
-                  <p className="text-sm text-[var(--rw-ink)]">
-                    Your NIN is verified. You are an L3 member.
-                  </p>
-                ) : (
-                  <form onSubmit={onVerifyNin} className="flex flex-col gap-4" noValidate>
-                    <Input
-                      label="National Identification Number (NIN)"
-                      name="nin"
-                      type="password"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={11}
-                      value={nin}
-                      onChange={(e) => setNin(e.target.value.replace(/\D/g, "").slice(0, 11))}
-                      disabled={verifyBusy}
-                      hint="11 digits. ReWorth keeps a hash of this number, not the number itself."
-                    />
-                    {verifyError ? (
-                      <p className="text-sm text-[var(--rw-error)]" role="alert">
-                        {verifyError}
-                      </p>
-                    ) : null}
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      className={formPrimaryBtnClass}
-                      disabled={verifyBusy || nin.length !== 11}
-                      aria-busy={verifyBusy}
-                    >
-                      {verifyBusy ? "Checking…" : "Verify identity"}
-                    </Button>
-                  </form>
-                )}
-              </div>
-            </section>
-
-            <section aria-labelledby="bank-heading">
-              <h2
-                id="bank-heading"
-                className="mb-4 text-lg font-semibold tracking-tight"
-              >
-                Bank details
-              </h2>
-              <p className="mb-4 text-sm">
-                <Link href="/selling/wallet" className="font-medium text-[var(--rw-accent)]">
-                  View wallet
-                </Link>
-              </p>
-              {payout && !bankEditing ? (
-                <div className="rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-6">
-                  <dl className="grid gap-3 text-sm">
-                    <div>
-                      <dt className="text-[var(--rw-ink-muted)]">Name on account</dt>
-                      <dd className="mt-0.5 font-medium">{payoutDisplayName(payout)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[var(--rw-ink-muted)]">Bank</dt>
-                      <dd className="mt-0.5 font-medium">{payout.bankName}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[var(--rw-ink-muted)]">Account number</dt>
-                      <dd className="mt-0.5 font-medium tracking-wide">
-                        {payout.accountNumberMasked}
-                      </dd>
-                    </div>
-                  </dl>
-                  {bankSaveOk ? (
-                    <p className="mt-4 text-sm text-[var(--rw-success)]" role="status">
-                      Bank details saved.
-                    </p>
-                  ) : null}
-                  <div className="mt-5">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setBankSaveOk(false);
-                        setBankEditing(true);
+        </Card>
+      ) : me ? (
+        <>
+          {/* 1. Member Identity Hero Card */}
+          <Card
+            className="rw-account-surface-card relative z-10"
+            styles={{ body: { padding: 0 } }}
+          >
+            {/* Desktop Hero */}
+            <div className="rw-account-desktop-only p-7 xl:p-8">
+              <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                <div className="flex items-center gap-5">
+                  <div className="relative shrink-0">
+                    <Avatar
+                      size={80}
+                      style={{
+                        backgroundColor: "#ffdbce",
+                        color: "#370e00",
+                        fontSize: 24,
+                        fontWeight: 700,
                       }}
                     >
-                      Change bank account
+                      {initials}
+                    </Avatar>
+                    <span
+                      title={verificationLabel}
+                      className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow-sm"
+                      style={{ backgroundColor: "#9e3d0c", color: "#ffffff" }}
+                    >
+                      <SafetyCertificateFilled style={{ fontSize: 13 }} />
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Tag
+                        bordered={false}
+                        style={{
+                          margin: 0,
+                          borderRadius: 999,
+                          backgroundColor: "#d0e1fc",
+                          color: "#53647a",
+                          fontSize: 10,
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.06em",
+                          padding: "1px 10px",
+                        }}
+                      >
+                        Account
+                      </Tag>
+                      <Tag
+                        bordered={false}
+                        icon={<SafetyCertificateOutlined />}
+                        style={{
+                          margin: 0,
+                          borderRadius: 999,
+                          backgroundColor: "#ffdcc4",
+                          color: "#2f1400",
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: "1px 10px",
+                        }}
+                      >
+                        {verificationLabel}
+                      </Tag>
+                      {me.memberReference ? (
+                        <Tag
+                          bordered={false}
+                          style={{
+                            margin: 0,
+                            borderRadius: 999,
+                            backgroundColor: "#eeeeec",
+                            color: "#57423a",
+                            fontSize: 10,
+                            fontWeight: 700,
+                            fontFamily: "var(--font-geist-mono), monospace",
+                            padding: "1px 10px",
+                          }}
+                        >
+                          {me.memberReference.toLowerCase()}
+                        </Tag>
+                      ) : null}
+                    </div>
+
+                    <h1 className="m-0 text-[36px] font-bold leading-[44px] tracking-tight text-[#1a1c1b]">
+                      {heroName}
+                    </h1>
+
+                    <div className="flex flex-wrap items-center gap-3 text-[14px] text-[#57423a]">
+                      <span className="inline-flex items-center gap-1">
+                        <EnvironmentOutlined style={{ color: "#9e3d0c" }} />
+                        <span>{locationText}</span>
+                      </span>
+                      <span style={{ color: "#dec0b6" }}>•</span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <StarFilled style={{ color: "#8b4c11" }} />
+                        <span>{ratingLabel}</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Circular Metrics + Edit Profile CTA */}
+                <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+                  <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#f4f4f2] p-2">
+                    <div className="px-4 py-1 text-center">
+                      <div className="text-[18px] font-semibold leading-[26px] tabular-nums text-[#1a1c1b]">
+                        {swapsCount}
+                      </div>
+                      <div className="text-[10px] font-bold text-[#57423a]">
+                        Swaps
+                      </div>
+                    </div>
+                    <div
+                      className="px-4 py-1 text-center"
+                      style={{
+                        borderLeft: "1px solid rgba(222, 192, 182, 0.35)",
+                        borderRight: "1px solid rgba(222, 192, 182, 0.35)",
+                      }}
+                    >
+                      <div className="text-[18px] font-semibold leading-[26px] tabular-nums text-[#9e3d0c]">
+                        {walletFormatted}
+                      </div>
+                      <div className="text-[10px] font-bold text-[#57423a]">
+                        Wallet
+                      </div>
+                    </div>
+                    <div className="px-4 py-1 text-center">
+                      <div className="text-[18px] font-semibold leading-[26px] tabular-nums text-[#4f6076]">
+                        {co2SavedKg.toFixed(1)} kg
+                      </div>
+                      <div className="text-[10px] font-bold text-[#57423a]">
+                        CO₂e Saved
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button
+                    shape="round"
+                    size="large"
+                    icon={<EditOutlined />}
+                    onClick={() => setProfileModalOpen(true)}
+                    style={{
+                      backgroundColor: "#eeeeec",
+                      borderColor: "transparent",
+                      color: "#1a1c1b",
+                      fontWeight: 600,
+                      height: 44,
+                      paddingInline: 20,
+                    }}
+                  >
+                    Edit Profile
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Mobile Hero */}
+            <div className="rw-account-mobile-only p-4">
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="relative shrink-0">
+                      <Avatar
+                        size={64}
+                        style={{
+                          backgroundColor: "#ffdbce",
+                          color: "#370e00",
+                          fontSize: 22,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {initials}
+                      </Avatar>
+                      <span
+                        className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white"
+                        style={{
+                          backgroundColor: "#9e3d0c",
+                          color: "#ffffff",
+                        }}
+                      >
+                        <SafetyCertificateFilled style={{ fontSize: 11 }} />
+                      </span>
+                    </div>
+
+                    <div className="flex min-w-0 flex-col">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h1 className="m-0 truncate text-[26px] font-bold leading-[32px] tracking-tight text-[#1a1c1b]">
+                          {heroName}
+                        </h1>
+                        <Tag
+                          bordered={false}
+                          style={{
+                            margin: 0,
+                            borderRadius: 999,
+                            backgroundColor: "#ffdcc4",
+                            color: "#2f1400",
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: "0 8px",
+                          }}
+                        >
+                          {shortVerificationLabel}
+                        </Tag>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1 text-[12px] text-[#57423a]">
+                        <EnvironmentOutlined style={{ color: "#9e3d0c" }} />
+                        <span className="truncate">{locationText}</span>
+                      </div>
+                      {me.memberReference ? (
+                        <span className="mt-0.5 truncate font-mono text-[10px] font-bold lowercase text-[#57423a]">
+                          {me.memberReference}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <Button
+                    shape="round"
+                    size="small"
+                    onClick={() => setProfileModalOpen(true)}
+                    style={{
+                      backgroundColor: "#eeeeec",
+                      borderColor: "transparent",
+                      color: "#1a1c1b",
+                      fontWeight: 600,
+                      paddingInline: 14,
+                    }}
+                  >
+                    Edit
+                  </Button>
+                </div>
+
+                {/* Mobile Compact Circular Stats */}
+                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#f4f4f2] p-2 text-center">
+                  <div>
+                    <div className="text-[18px] font-semibold tabular-nums text-[#1a1c1b]">
+                      {swapsCount}
+                    </div>
+                    <div className="text-[10px] font-bold text-[#57423a]">
+                      Swaps
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      borderLeft: "1px solid rgba(222, 192, 182, 0.35)",
+                      borderRight: "1px solid rgba(222, 192, 182, 0.35)",
+                    }}
+                  >
+                    <div className="text-[18px] font-semibold tabular-nums text-[#9e3d0c]">
+                      {formatCompactNgn(walletBalanceKobo)}
+                    </div>
+                    <div className="text-[10px] font-bold text-[#57423a]">
+                      Wallet
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[18px] font-semibold tabular-nums text-[#4f6076]">
+                      {co2SavedKg.toFixed(1)} kg
+                    </div>
+                    <div className="text-[10px] font-bold text-[#57423a]">
+                      CO₂e Saved
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* 2. Main Split: Workspace Tools + Account & Payouts + Devices & Session */}
+          <div className="rw-account-split">
+            {/* Workspace Tools Section */}
+            <section
+              className="rw-account-split-workspace flex flex-col gap-4"
+              aria-labelledby="workspace-heading"
+            >
+              {/* Desktop Workspace Header + Filter */}
+              <div className="rw-account-desktop-only">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+                  <div>
+                    <h2
+                      id="workspace-heading"
+                      className="m-0 text-[24px] font-bold leading-[32px] tracking-tight text-[#1a1c1b]"
+                    >
+                      Your ReWorth Workspace
+                    </h2>
+                    <p className="mt-1 mb-0 text-[14px] text-[#57423a]">
+                      Everything you need to value, list, swap, and manage your
+                      Lagos circular activity.
+                    </p>
+                  </div>
+
+                  <Segmented
+                    className="rw-account-segmented shrink-0 self-start"
+                    value={toolFilter}
+                    onChange={(val) => setToolFilter(val as FilterValue)}
+                    options={[
+                      { label: `All (${allTools.length})`, value: "all" },
+                      { label: "Smart Tools", value: "ai" },
+                      { label: "Selling", value: "commerce" },
+                      { label: "Community", value: "community" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Mobile Workspace Header */}
+              <div className="rw-account-mobile-only">
+                <div className="flex items-center justify-between">
+                  <h2 className="m-0 text-[18px] font-semibold text-[#1a1c1b]">
+                    Workspace &amp; Tools
+                  </h2>
+                  <span className="text-[10px] font-bold text-[#57423a]">
+                    {allTools.length} services
+                  </span>
+                </div>
+              </div>
+
+              {/* Desktop 3-Column / Mobile 2-Column Workspace Grid */}
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-2 xl:grid-cols-3 lg:gap-4">
+                {filteredTools.map((tool) => {
+                  const circleStyle = toneStyles(tool.tone);
+                  return (
+                    <Link key={tool.href} href={tool.href} className="block h-full">
+                      <Card
+                        className="rw-account-tool-card"
+                        styles={{
+                          body: {
+                            padding: 16,
+                            height: "100%",
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "space-between",
+                            gap: 12,
+                          },
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full lg:h-11 lg:w-11"
+                            style={circleStyle}
+                          >
+                            {tool.icon}
+                          </div>
+
+                          <div className="rw-account-desktop-only">
+                            {tool.badge ? (
+                              <Tag
+                                bordered={false}
+                                style={{
+                                  margin: 0,
+                                  borderRadius: 999,
+                                  backgroundColor:
+                                    tool.href === "/orders"
+                                      ? "#ffdbce"
+                                      : "#eeeeec",
+                                  color:
+                                    tool.href === "/orders"
+                                      ? "#370e00"
+                                      : "#1a1c1b",
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  padding: "1px 10px",
+                                }}
+                              >
+                                {tool.badge}
+                              </Tag>
+                            ) : (
+                              <ArrowRightOutlined className="rw-tool-arrow" />
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <h3 className="m-0 text-[14px] font-semibold leading-[20px] text-[#1a1c1b] lg:text-[18px] lg:leading-[26px]">
+                            {tool.label}
+                          </h3>
+                          <p className="rw-account-desktop-only mb-0 mt-1 text-[12px] leading-[18px] text-[#57423a]">
+                            {tool.description}
+                          </p>
+                        </div>
+                      </Card>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Account & Payouts Summary Rail */}
+            <section
+              className="rw-account-split-payouts"
+              aria-labelledby="payouts-heading"
+            >
+              <Card
+                className="rw-account-surface-card"
+                styles={{ body: { padding: 20 } }}
+              >
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex items-center justify-between">
+                    <h2
+                      id="payouts-heading"
+                      className="m-0 text-[18px] font-semibold text-[#1a1c1b]"
+                    >
+                      Account &amp; Payouts
+                    </h2>
+                    <span className="text-[10px] font-bold text-[#57423a]">
+                      <span className="rw-account-desktop-only">
+                        Click to manage
+                      </span>
+                      <span className="rw-account-mobile-only">
+                        Tap to manage
+                      </span>
+                    </span>
+                  </div>
+
+                  {/* Row 1: Profile (Desktop Rail) */}
+                  <div className="rw-account-desktop-only">
+                    <div className="rw-account-summary-row">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                          style={{
+                            backgroundColor: "#ffdbce",
+                            color: "#9e3d0c",
+                          }}
+                        >
+                          <IdcardOutlined style={{ fontSize: 17 }} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-semibold text-[#1a1c1b]">
+                            Profile
+                          </div>
+                          <div className="truncate text-[12px] text-[#57423a]">
+                            {heroName} • {locationText}
+                          </div>
+                        </div>
+                      </div>
+                      <Button
+                        size="small"
+                        shape="round"
+                        onClick={() => setProfileModalOpen(true)}
+                        style={{
+                          backgroundColor: "#ffffff",
+                          borderColor: "transparent",
+                          color: "#1a1c1b",
+                          fontWeight: 600,
+                          boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                        }}
+                      >
+                        Edit
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Row 2: Verification */}
+                  <div className="rw-account-summary-row">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: "#d0e1fc",
+                          color: "#4f6076",
+                        }}
+                      >
+                        <SafetyCertificateOutlined style={{ fontSize: 17 }} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold text-[#1a1c1b]">
+                          Verification
+                        </div>
+                        <div className="truncate text-[12px] text-[#57423a]">
+                          {verificationSummary}
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      type={
+                        me.verificationLevels.L3_IDENTITY
+                          ? "default"
+                          : "primary"
+                      }
+                      size="small"
+                      shape="round"
+                      onClick={() => setVerifyModalOpen(true)}
+                      style={
+                        me.verificationLevels.L3_IDENTITY
+                          ? {
+                              backgroundColor: "#ffffff",
+                              borderColor: "transparent",
+                              color: "#1a1c1b",
+                              fontWeight: 600,
+                            }
+                          : { fontWeight: 600, boxShadow: "none" }
+                      }
+                    >
+                      {me.verificationLevels.L3_IDENTITY ? "View" : "Verify"}
+                    </Button>
+                  </div>
+
+                  {/* Row 3: Delivery Address */}
+                  <div className="rw-account-summary-row">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: "#ffdcc4",
+                          color: "#8b4c11",
+                        }}
+                      >
+                        <CarOutlined style={{ fontSize: 17 }} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold text-[#1a1c1b]">
+                          Delivery address
+                        </div>
+                        <div className="truncate text-[12px] text-[#57423a]">
+                          {addressSummary}
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      size="small"
+                      shape="round"
+                      onClick={() => setAddressModalOpen(true)}
+                      style={{
+                        backgroundColor: "#ffffff",
+                        borderColor: "transparent",
+                        color: "#1a1c1b",
+                        fontWeight: 600,
+                        boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                      }}
+                    >
+                      {me.deliveryAddress ? "Edit" : "Add"}
+                    </Button>
+                  </div>
+
+                  {/* Row 4: Bank Details */}
+                  <div className="rw-account-summary-row flex-col !items-stretch">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                          style={{
+                            backgroundColor: "#d0e1fc",
+                            color: "#4f6076",
+                          }}
+                        >
+                          <BankOutlined style={{ fontSize: 17 }} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-semibold text-[#1a1c1b]">
+                            Bank details
+                          </div>
+                          <div className="truncate text-[12px] tabular-nums text-[#57423a]">
+                            {payout
+                              ? `${payout.bankName} ${payout.accountNumberMasked}`
+                              : "No payout account yet"}
+                          </div>
+                        </div>
+                      </div>
+                      <Button
+                        size="small"
+                        shape="round"
+                        onClick={() => setBankModalOpen(true)}
+                        style={{
+                          backgroundColor: "#ffffff",
+                          borderColor: "transparent",
+                          color: "#1a1c1b",
+                          fontWeight: 600,
+                          boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                        }}
+                      >
+                        {payout ? "Change" : "Add"}
+                      </Button>
+                    </div>
+
+                    <div
+                      className="rw-account-desktop-only mt-1 pt-2"
+                      style={{
+                        borderTop: "1px solid rgba(222, 192, 182, 0.3)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[10px] font-bold uppercase text-[#57423a]">
+                          {payout
+                            ? payoutDisplayName(payout)
+                            : "Set up bank payouts"}
+                        </span>
+                        <Link
+                          href="/selling/wallet"
+                          className="shrink-0 text-[10px] font-bold text-[#9e3d0c] hover:underline"
+                        >
+                          View wallet
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </section>
+
+            {/* Devices & Session Card */}
+            <section
+              className="rw-account-split-session"
+              aria-labelledby="session-heading"
+            >
+              <Card
+                className="rw-account-surface-card"
+                styles={{ body: { padding: 20 } }}
+              >
+                <div className="flex flex-col gap-3.5">
+                  <h2
+                    id="session-heading"
+                    className="m-0 text-[18px] font-semibold text-[#1a1c1b]"
+                  >
+                    Devices &amp; Session
+                  </h2>
+
+                  {devices.length > 0 ? (
+                    <div className="rw-account-summary-row !justify-start">
+                      <div
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: "#d0e1fc",
+                          color: "#4f6076",
+                        }}
+                      >
+                        <LaptopOutlined style={{ fontSize: 17 }} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold text-[#1a1c1b]">
+                          {devices[0].name}
+                        </div>
+                        <div className="truncate text-[12px] tabular-nums text-[#57423a]">
+                          {devices[0].platform} • last seen{" "}
+                          {new Date(devices[0].lastSeenAt).toLocaleString(
+                            "en-NG",
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rw-account-summary-row !justify-start text-[12px] text-[#57423a]">
+                      No active devices recorded yet.
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      shape="round"
+                      size="large"
+                      onClick={signOut}
+                      loading={busyAction === "logout"}
+                      disabled={busyAction !== null}
+                      className="flex-1"
+                      style={{
+                        height: 42,
+                        borderColor: "#dec0b6",
+                        color: "#1a1c1b",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {busyAction === "logout" ? "Signing out…" : "Sign out"}
+                    </Button>
+                    <Button
+                      type="text"
+                      danger
+                      shape="round"
+                      size="large"
+                      onClick={() => setDeleteModalOpen(true)}
+                      disabled={busyAction !== null}
+                      style={{ height: 42, fontWeight: 600 }}
+                    >
+                      Delete account
                     </Button>
                   </div>
                 </div>
-              ) : (
-                <BankAccountForm
-                  layout="card"
-                  banks={payoutBanks}
-                  submitLabel="Save bank details"
-                  onSaved={(account) => {
-                    setPayout(account);
-                    setBankEditing(false);
-                    setBankSaveOk(true);
-                  }}
-                  onCancel={
-                    payout
-                      ? () => {
-                          setBankEditing(false);
-                        }
-                      : undefined
-                  }
-                  cancelLabel="Cancel"
-                />
-              )}
+              </Card>
             </section>
-
-            <section aria-labelledby="devices-heading">
-              <h2
-                id="devices-heading"
-                className="mb-4 text-lg font-semibold tracking-tight"
-              >
-                Devices
-              </h2>
-              {!devices?.length ? (
-                <EmptyState
-                  title="No active devices"
-                  description="Devices appear here after you sign in."
-                />
-              ) : (
-                <div className="rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] px-5 py-4">
-                  <p className="font-medium">{devices[0].name}</p>
-                  <p className="text-sm text-[var(--rw-ink-muted)]">
-                    {devices[0].platform} · last seen{" "}
-                    {new Date(devices[0].lastSeenAt).toLocaleString("en-NG")}
-                  </p>
-                </div>
-              )}
-            </section>
-
-            <section
-              aria-labelledby="session-heading"
-              className="rounded-[var(--rw-radius-lg)] border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5 shadow-[0_1px_2px_rgba(15,12,8,0.04)]"
-            >
-              <h2
-                id="session-heading"
-                className="text-base font-semibold tracking-tight"
-              >
-                Session
-              </h2>
-              <p className="mt-1 text-sm text-[var(--rw-ink-muted)]">
-                Sign out on this device or permanently remove your account.
-              </p>
-              <div className="mt-5 flex flex-col gap-3">
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  className="w-full border border-[var(--rw-accent)]/50 !bg-white font-medium text-[var(--rw-accent)] shadow-sm transition-all duration-200 hover:-translate-y-px hover:border-[var(--rw-accent)] hover:!bg-white hover:shadow-[0_4px_14px_rgba(217,106,50,0.12)] active:translate-y-0 active:scale-[0.99] focus-visible:ring-[var(--rw-accent)]"
-                  onClick={() => void signOut()}
-                  disabled={busyAction !== null}
-                  aria-busy={busyAction === "logout"}
-                >
-                  {busyAction === "logout" ? "Signing out…" : "Sign out"}
-                </Button>
-                <Button
-                  variant="danger"
-                  size="lg"
-                  className="w-full font-medium"
-                  onClick={() => setDeleteModalOpen(true)}
-                  disabled={busyAction !== null}
-                >
-                  Delete account
-                </Button>
-              </div>
-            </section>
-            <DeleteAccountConfirmModal
-              open={deleteModalOpen}
-              busy={busyAction === "delete"}
-              onClose={() => {
-                if (busyAction !== "delete") setDeleteModalOpen(false);
-              }}
-              onConfirm={() => void confirmDeleteAccount()}
-            />
           </div>
-        ) : null}
-      </div>
-    </main>
+
+          {/* Progressive-Disclosure Ant Design Modals */}
+          <EditProfileModal
+            open={profileModalOpen}
+            me={me}
+            cities={cities}
+            city={city}
+            areas={areas}
+            displayName={displayName}
+            community={community}
+            onChangeCity={setCity}
+            onChangeCommunity={setCommunity}
+            onChangeDisplayName={setDisplayName}
+            onClose={() => setProfileModalOpen(false)}
+            onSaved={(updated) => {
+              setMe(updated);
+              setDisplayName(updated.profile?.displayName ?? "");
+              setCommunity(updated.profile?.preferredCommunity?.trim() ?? "");
+              setProfileModalOpen(false);
+              message.success("Profile updated");
+            }}
+          />
+
+          <VerificationModal
+            open={verifyModalOpen}
+            me={me}
+            onClose={() => setVerifyModalOpen(false)}
+            onVerified={() => {
+              setMe((current) =>
+                current
+                  ? {
+                      ...current,
+                      identityVerifiedBadge: true,
+                      verificationLevels: {
+                        ...current.verificationLevels,
+                        L3_IDENTITY: true,
+                      },
+                    }
+                  : current,
+              );
+              setVerifyModalOpen(false);
+              message.success("Identity verified");
+            }}
+          />
+
+          <DeliveryAddressModal
+            open={addressModalOpen}
+            me={me}
+            onClose={() => setAddressModalOpen(false)}
+            onSaved={(updated) => {
+              setMe(updated);
+              setAddressModalOpen(false);
+              message.success("Delivery address saved");
+            }}
+          />
+
+          <BankDetailsModal
+            open={bankModalOpen}
+            payout={payout}
+            banks={payoutBanks}
+            onClose={() => setBankModalOpen(false)}
+            onSaved={(account, warning) => {
+              setPayout(account);
+              setBankModalOpen(false);
+              if (warning) {
+                message.warning(warning);
+              } else {
+                message.success("Bank details saved");
+              }
+            }}
+          />
+
+          <AccountDeleteModal
+            open={deleteModalOpen}
+            busy={busyAction === "delete"}
+            onClose={() => {
+              if (busyAction !== "delete") setDeleteModalOpen(false);
+            }}
+            onConfirm={() => void confirmDeleteAccount()}
+          />
+        </>
+      ) : null}
+    </AccountShell>
   );
 }
