@@ -179,7 +179,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     pathname.startsWith("/login") ||
     pathname.startsWith("/terms") ||
     pathname.startsWith("/onboarding") ||
-    pathname.startsWith("/driver");
+    pathname.startsWith("/driver") ||
+    pathname.replace(/\/$/, "") === "/account";
 
   return (
     <>
