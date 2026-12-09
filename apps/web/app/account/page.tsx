@@ -91,6 +91,7 @@ type WorkspaceTool = {
   icon: ReactNode;
   tone: "primary" | "secondary" | "tertiary";
   badge?: string;
+  comingSoon?: boolean;
 };
 
 function toneStyles(tone: WorkspaceTool["tone"]) {
@@ -123,7 +124,6 @@ export default function AccountPage() {
   const [wallet, setWallet] = useState<SellerWallet | null>(null);
   const [swapsCount, setSwapsCount] = useState(0);
   const [activeOrdersCount, setActiveOrdersCount] = useState(0);
-  const [co2SavedKg, setCo2SavedKg] = useState(0);
 
   const [displayName, setDisplayName] = useState("");
   const [community, setCommunity] = useState("");
@@ -180,12 +180,8 @@ export default function AccountPage() {
       const nonCancelledOrders = ordersRes.filter((o) => !isCancelledOrder(o));
       const swaps = nonCancelledOrders.filter((o) => isSwapOrder(o)).length;
       const active = nonCancelledOrders.filter((o) => !isDeliveredOrder(o)).length;
-      const delivered = nonCancelledOrders.filter((o) =>
-        isDeliveredOrder(o),
-      ).length;
       setSwapsCount(swaps);
       setActiveOrdersCount(active);
-      setCo2SavedKg(delivered * 0.7);
 
       const pub = await getPublicProfile(profile.id, token).catch(() => null);
       setPublicProfile(pub);
@@ -279,6 +275,7 @@ export default function AccountPage() {
         group: "ai",
         icon: <StarOutlined style={{ fontSize: 19 }} />,
         tone: "primary",
+        comingSoon: true,
       },
       {
         href: "/worth",
@@ -287,6 +284,7 @@ export default function AccountPage() {
         group: "ai",
         icon: <DollarCircleOutlined style={{ fontSize: 19 }} />,
         tone: "tertiary",
+        comingSoon: true,
       },
       {
         href: "/consign",
@@ -296,6 +294,7 @@ export default function AccountPage() {
         group: "commerce",
         icon: <InboxOutlined style={{ fontSize: 19 }} />,
         tone: "secondary",
+        comingSoon: true,
       },
       {
         href: "/account/communities",
@@ -313,6 +312,7 @@ export default function AccountPage() {
         group: "commerce",
         icon: <LineChartOutlined style={{ fontSize: 19 }} />,
         tone: "secondary",
+        comingSoon: true,
       },
       {
         href: "/selling/wallet",
@@ -331,6 +331,7 @@ export default function AccountPage() {
         group: "commerce",
         icon: <CrownOutlined style={{ fontSize: 19 }} />,
         tone: "primary",
+        comingSoon: true,
       },
       {
         href: "/corporate",
@@ -339,6 +340,7 @@ export default function AccountPage() {
         group: "community",
         icon: <ShopOutlined style={{ fontSize: 19 }} />,
         tone: "secondary",
+        comingSoon: true,
       },
       {
         href: "/partner",
@@ -347,6 +349,7 @@ export default function AccountPage() {
         group: "community",
         icon: <SafetyOutlined style={{ fontSize: 19 }} />,
         tone: "tertiary",
+        comingSoon: true,
       },
       {
         href: "/referrals",
@@ -373,6 +376,7 @@ export default function AccountPage() {
         group: "ai",
         icon: <ScanOutlined style={{ fontSize: 19 }} />,
         tone: "tertiary",
+        comingSoon: true,
       },
     ];
 
@@ -574,8 +578,8 @@ export default function AccountPage() {
 
                 {/* Circular Metrics + Edit Profile CTA */}
                 <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-                  <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#f4f4f2] p-2">
-                    <div className="px-4 py-1 text-center">
+                  <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#f4f4f2] p-2">
+                    <div className="px-5 py-1 text-center">
                       <div className="text-[18px] font-semibold leading-[26px] tabular-nums text-[#1a1c1b]">
                         {swapsCount}
                       </div>
@@ -584,10 +588,9 @@ export default function AccountPage() {
                       </div>
                     </div>
                     <div
-                      className="px-4 py-1 text-center"
+                      className="px-5 py-1 text-center"
                       style={{
                         borderLeft: "1px solid rgba(222, 192, 182, 0.35)",
-                        borderRight: "1px solid rgba(222, 192, 182, 0.35)",
                       }}
                     >
                       <div className="text-[18px] font-semibold leading-[26px] tabular-nums text-[#9e3d0c]">
@@ -595,14 +598,6 @@ export default function AccountPage() {
                       </div>
                       <div className="text-[10px] font-bold text-[#57423a]">
                         Wallet
-                      </div>
-                    </div>
-                    <div className="px-4 py-1 text-center">
-                      <div className="text-[18px] font-semibold leading-[26px] tabular-nums text-[#4f6076]">
-                        {co2SavedKg.toFixed(1)} kg
-                      </div>
-                      <div className="text-[10px] font-bold text-[#57423a]">
-                        CO₂e Saved
                       </div>
                     </div>
                   </div>
@@ -704,7 +699,7 @@ export default function AccountPage() {
                 </div>
 
                 {/* Mobile Compact Circular Stats */}
-                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#f4f4f2] p-2 text-center">
+                <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#f4f4f2] p-2 text-center">
                   <div>
                     <div className="text-[18px] font-semibold tabular-nums text-[#1a1c1b]">
                       {swapsCount}
@@ -716,7 +711,6 @@ export default function AccountPage() {
                   <div
                     style={{
                       borderLeft: "1px solid rgba(222, 192, 182, 0.35)",
-                      borderRight: "1px solid rgba(222, 192, 182, 0.35)",
                     }}
                   >
                     <div className="text-[18px] font-semibold tabular-nums text-[#9e3d0c]">
@@ -724,14 +718,6 @@ export default function AccountPage() {
                     </div>
                     <div className="text-[10px] font-bold text-[#57423a]">
                       Wallet
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[18px] font-semibold tabular-nums text-[#4f6076]">
-                      {co2SavedKg.toFixed(1)} kg
-                    </div>
-                    <div className="text-[10px] font-bold text-[#57423a]">
-                      CO₂e Saved
                     </div>
                   </div>
                 </div>
@@ -792,29 +778,48 @@ export default function AccountPage() {
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-2 xl:grid-cols-3 lg:gap-4">
                 {filteredTools.map((tool) => {
                   const circleStyle = toneStyles(tool.tone);
-                  return (
-                    <Link key={tool.href} href={tool.href} className="block h-full">
-                      <Card
-                        className="rw-account-tool-card"
-                        styles={{
-                          body: {
-                            padding: 16,
-                            height: "100%",
-                            display: "flex",
-                            flexDirection: "column",
-                            justifyContent: "space-between",
-                            gap: 12,
-                          },
-                        }}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full lg:h-11 lg:w-11"
-                            style={circleStyle}
-                          >
-                            {tool.icon}
-                          </div>
+                  const cardContent = (
+                    <Card
+                      className={
+                        tool.comingSoon
+                          ? "rw-account-tool-card rw-account-tool-card--disabled"
+                          : "rw-account-tool-card"
+                      }
+                      styles={{
+                        body: {
+                          padding: 16,
+                          height: "100%",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between",
+                          gap: 12,
+                        },
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full lg:h-11 lg:w-11"
+                          style={circleStyle}
+                        >
+                          {tool.icon}
+                        </div>
 
+                        {tool.comingSoon ? (
+                          <Tag
+                            bordered={false}
+                            style={{
+                              margin: 0,
+                              borderRadius: 999,
+                              backgroundColor: "#eeeeec",
+                              color: "#57423a",
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: "1px 10px",
+                            }}
+                          >
+                            Coming soon
+                          </Tag>
+                        ) : (
                           <div className="rw-account-desktop-only">
                             {tool.badge ? (
                               <Tag
@@ -841,17 +846,35 @@ export default function AccountPage() {
                               <ArrowRightOutlined className="rw-tool-arrow" />
                             )}
                           </div>
-                        </div>
+                        )}
+                      </div>
 
-                        <div>
-                          <h3 className="m-0 text-[14px] font-semibold leading-[20px] text-[#1a1c1b] lg:text-[18px] lg:leading-[26px]">
-                            {tool.label}
-                          </h3>
-                          <p className="rw-account-desktop-only mb-0 mt-1 text-[12px] leading-[18px] text-[#57423a]">
-                            {tool.description}
-                          </p>
-                        </div>
-                      </Card>
+                      <div>
+                        <h3 className="m-0 text-[14px] font-semibold leading-[20px] text-[#1a1c1b] lg:text-[18px] lg:leading-[26px]">
+                          {tool.label}
+                        </h3>
+                        <p className="rw-account-desktop-only mb-0 mt-1 text-[12px] leading-[18px] text-[#57423a]">
+                          {tool.description}
+                        </p>
+                      </div>
+                    </Card>
+                  );
+
+                  if (tool.comingSoon) {
+                    return (
+                      <div
+                        key={tool.href}
+                        aria-disabled="true"
+                        className="block h-full select-none"
+                      >
+                        {cardContent}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <Link key={tool.href} href={tool.href} className="block h-full">
+                      {cardContent}
                     </Link>
                   );
                 })}

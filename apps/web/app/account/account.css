@@ -307,6 +307,16 @@
   box-shadow: 0 10px 24px rgba(25, 42, 62, 0.08);
 }
 
+.rw-account-tool-card--disabled.ant-card {
+  cursor: default;
+  opacity: 0.84;
+}
+
+.rw-account-tool-card--disabled.ant-card:hover {
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(25, 42, 62, 0.04);
+}
+
 .rw-account-tool-card .rw-tool-arrow {
   color: #8a7269;
   transition: color 0.18s ease, transform 0.18s ease;
