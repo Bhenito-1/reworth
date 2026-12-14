@@ -7,6 +7,12 @@
 | Status | **Shipped** |
 | Last updated | 2026-09-30 |
 
+## Account delivery address verification (2026-12-14)
+
+- Account delivery address uses Google Places Autocomplete, restricted to Nigeria; saving a changed address requires selecting a suggestion.
+- Local key is in ignored `apps/web/.env.local` as `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`; configure the same variable in deployment and restrict the key by HTTP referrer and Places API in Google Cloud.
+- Home proximity panel uses Google Maps with markers for up to five current marketplace hotspot communities; Google Geocoding API access is also required because configured region coordinates are fallback duplicates.
+
 ## Cart, units, and seller confirmation (ADR-011)
 
 - Cart does not create an order or hold stock (`/cart` on web, Profile → Cart on mobile)

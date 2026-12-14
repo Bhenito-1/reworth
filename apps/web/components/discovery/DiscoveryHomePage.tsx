@@ -11,6 +11,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Button, Chip, EmptyState, Skeleton, Toast } from "@reworth/ui-web";
 import { DiscoveryListingCard } from "./DiscoveryListingCard";
+import { CommunityMap } from "./CommunityMap";
 import { PullToRefresh } from "../PullToRefresh";
 import { ApiError } from "../../lib/api";
 import { AUTH_CHANGED_EVENT, getAccessToken, getAccessTokenUserId } from "../../lib/auth";
@@ -666,35 +667,7 @@ export function DiscoveryHomePage() {
           aria-label="Proximity"
           className="mt-5 grid gap-3 lg:grid-cols-[1.15fr_1fr]"
         >
-          <div className="relative min-h-48 overflow-hidden rounded-3xl border border-[var(--rw-border)] bg-[#e4efe4]">
-            <svg
-              viewBox="0 0 640 280"
-              className="absolute inset-0 h-full w-full"
-              aria-hidden
-            >
-              <path
-                d="M40 200c80-90 140-40 210-70s90-80 170-60 120 40 180 10"
-                fill="none"
-                stroke="#7aa37a"
-                strokeWidth="28"
-                strokeLinecap="round"
-                opacity="0.45"
-              />
-              <path
-                d="M20 90c120 20 160 80 250 70s140-60 230-20 90 40 120 20"
-                fill="none"
-                stroke="#c5d7c2"
-                strokeWidth="36"
-                strokeLinecap="round"
-              />
-              <circle cx="210" cy="130" r="7" fill="#172a3a" />
-              <circle cx="340" cy="108" r="7" fill="#d96a32" />
-              <circle cx="430" cy="150" r="6" fill="#172a3a" />
-            </svg>
-            <p className="absolute bottom-3 left-3 rounded-full bg-[var(--rw-bg-elevated)]/95 px-3 py-1 text-xs font-semibold shadow-sm">
-              Live now: {loc.community || loc.city || "Lagos Island & Mainland"}
-            </p>
-          </div>
+          <CommunityMap communities={marketHotspots.map((area) => area.label)} />
           <div className="flex flex-col justify-center rounded-3xl border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] p-5 sm:p-6">
             <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--rw-accent)]">
               PROXIMITY

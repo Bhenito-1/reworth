@@ -35,6 +35,56 @@ import {
 import type { RegionCity } from "../../lib/region";
 import type { MeResponse } from "../../lib/types";
 
+type GooglePlace = {
+  formatted_address?: string;
+  address_components?: Array<{
+    long_name: string;
+    types: string[];
+  }>;
+};
+
+type GooglePlacesWindow = Window & {
+  google?: {
+    maps: {
+      places: {
+        Autocomplete: new (
+          input: HTMLInputElement,
+          options: { componentRestrictions: { country: string }; fields: string[]; types: string[] },
+        ) => {
+          addListener: (event: string, callback: () => void) => { remove: () => void };
+          getPlace: () => GooglePlace;
+        };
+      };
+    };
+  };
+};
+
+let googlePlacesLoader: Promise<void> | null = null;
+
+function loadGooglePlaces(): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject(new Error("Google Places is unavailable"));
+  if ((window as GooglePlacesWindow).google?.maps.places) return Promise.resolve();
+  if (googlePlacesLoader) return googlePlacesLoader;
+  const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  if (!key) return Promise.reject(new Error("Address suggestions are not configured"));
+  googlePlacesLoader = new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>("script[data-google-places]");
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Could not load Google address suggestions")), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.dataset.googlePlaces = "true";
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places&loading=async`;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Could not load Google address suggestions"));
+    document.head.appendChild(script);
+  });
+  return googlePlacesLoader;
+}
+
 const modalCloseIcon = (
   <span
     className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#f4f4f2] text-[#57423a] hover:bg-[#eeeeec]"
@@ -420,6 +470,9 @@ export function DeliveryAddressModal({
   const [line1, setLine1] = useState(me.deliveryAddress?.line1 ?? "");
   const [area, setArea] = useState(me.deliveryAddress?.community ?? "");
   const [city, setCity] = useState(me.deliveryAddress?.city || "Lagos");
+  const [verifiedByGoogle, setVerifiedByGoogle] = useState(false);
+  const [placesError, setPlacesError] = useState<string | null>(null);
+  const streetInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -428,9 +481,54 @@ export function DeliveryAddressModal({
       setLine1(me.deliveryAddress?.line1 ?? "");
       setArea(me.deliveryAddress?.community ?? "");
       setCity(me.deliveryAddress?.city || "Lagos");
+      setVerifiedByGoogle(false);
+      setPlacesError(null);
       setError(null);
     }
   }, [open, me.deliveryAddress]);
+
+  useEffect(() => {
+    if (!open || !streetInputRef.current) return;
+    let cancelled = false;
+    let listener: { remove: () => void } | undefined;
+    void loadGooglePlaces()
+      .then(() => {
+        const google = (window as GooglePlacesWindow).google;
+        if (cancelled || !streetInputRef.current || !google) return;
+        const autocomplete = new google.maps.places.Autocomplete(
+          streetInputRef.current,
+          { componentRestrictions: { country: "ng" }, fields: ["formatted_address", "address_components"], types: ["address"] },
+        );
+        listener = autocomplete.addListener("place_changed", () => {
+          const place = autocomplete.getPlace();
+          if (!place.formatted_address) {
+            setVerifiedByGoogle(false);
+            setPlacesError("Choose a complete address from the suggestions.");
+            return;
+          }
+          setLine1(place.formatted_address);
+          setVerifiedByGoogle(true);
+          setPlacesError(null);
+          const components = place.address_components ?? [];
+          const suburb = components.find((item) => item.types.some((type) => ["sublocality_level_1", "sublocality", "neighborhood"].includes(type)))?.long_name;
+          if (suburb) {
+            const matchingArea = lagosPilotAreaChoices().find(
+              (choice) => choice.value.toLowerCase() === suburb.toLowerCase() || choice.label.toLowerCase() === suburb.toLowerCase(),
+            );
+            if (matchingArea) setArea(matchingArea.value);
+          }
+          const locality = components.find((item) => item.types.includes("locality"))?.long_name;
+          if (locality) setCity(locality);
+        });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setPlacesError(err instanceof Error ? err.message : "Address suggestions are unavailable");
+      });
+    return () => {
+      cancelled = true;
+      listener?.remove();
+    };
+  }, [open]);
 
   const savedLine1 = (me.deliveryAddress?.line1 ?? "").trim();
   const savedArea = (me.deliveryAddress?.community ?? "").trim();
@@ -449,6 +547,10 @@ export function DeliveryAddressModal({
     }
     if (!line1.trim() || !area.trim()) {
       setError("Street and area are required");
+      return;
+    }
+    if (!verifiedByGoogle) {
+      setError("Choose a verified address from Google suggestions before saving");
       return;
     }
     setSaving(true);
@@ -504,8 +606,16 @@ export function DeliveryAddressModal({
             placeholder="e.g. 14 Bode Thomas Street"
             value={line1}
             disabled={saving}
-            onChange={(e) => setLine1(e.target.value)}
+            ref={streetInputRef}
+            onChange={(e) => {
+              setLine1(e.target.value);
+              setVerifiedByGoogle(false);
+            }}
           />
+          <Typography.Text type={verifiedByGoogle ? "success" : "secondary"} className="-mt-4 mb-4 block text-xs">
+            {verifiedByGoogle ? "Address selected from Google Maps" : "Start typing and select a Google Maps suggestion"}
+          </Typography.Text>
+          {placesError ? <Alert type="warning" showIcon message={placesError} className="mb-4 rounded-2xl" /> : null}
         </Form.Item>
 
         <Form.Item label="City">
