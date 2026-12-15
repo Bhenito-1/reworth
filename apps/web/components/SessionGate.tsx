@@ -62,7 +62,7 @@ function resolveGate(pathname: string): {
 }
 
 /**
- * No session → landing (Login | Register), except /login and /onboarding.
+ * Guests can browse public marketplace routes; account actions retain route-level gates.
  * Token refresh runs in the background so navigation is not blocked on /auth/refresh.
  */
 export function SessionGate({ children }: { children: ReactNode }) {
@@ -87,6 +87,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
       setAuthed(false);
       setAllowed(false);
       setReady(true);
+      if (path === "/sell" || path.startsWith("/sell/") || path === "/checkout" || path.startsWith("/checkout/")) {
+        const intended = `${window.location.pathname}${window.location.search}`;
+        window.location.replace(`/login?mode=signup&next=${encodeURIComponent(intended)}`);
+        return;
+      }
       forceLandingRedirect();
       return;
     }
@@ -175,12 +180,12 @@ export function SessionGate({ children }: { children: ReactNode }) {
   }
 
   const hideNav =
-    !authed ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/terms") ||
     pathname.startsWith("/onboarding") ||
     pathname.startsWith("/driver") ||
-    pathname.replace(/\/$/, "") === "/account";
+    pathname.replace(/\/$/, "") === "/account" ||
+    (!authed && !isPublicAuthPath(pathname));
 
   return (
     <>

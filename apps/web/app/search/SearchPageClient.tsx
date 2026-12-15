@@ -338,13 +338,8 @@ export default function SearchPageClient() {
 
   async function addListingToCart(listing: PublicListing) {
     const token = getAccessToken();
-    if (!token) {
-      setToast({ message: "Sign in to use the cart", tone: "warn" });
-      router.push("/");
-      return;
-    }
     try {
-      await addToCart(token, listing.id, 1);
+      await addToCart(token, listing.id, 1, listing);
       setToast({ message: "Added to cart", tone: "success" });
     } catch (err) {
       setToast({ message: cartAddErrorMessage(err), tone: "error" });

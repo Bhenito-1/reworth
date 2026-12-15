@@ -203,12 +203,13 @@ async function anotherTabIsRefreshing(): Promise<boolean> {
 }
 
 /**
- * Browse the catalogue without signing in (home, explore, listing PDP).
+ * Browse the marketplace without signing in (home, explore, listing PDP, cart).
  */
 export function isMarketplaceBrowsePath(pathname: string): boolean {
   if (pathname === "/" || pathname === "") return true;
   if (pathname === "/search" || pathname.startsWith("/search/")) return true;
   if (pathname.startsWith("/listings/")) return true;
+  if (pathname === "/cart" || pathname.startsWith("/cart/")) return true;
   return false;
 }
 
@@ -231,8 +232,7 @@ export function isPublicAuthPath(pathname: string): boolean {
 }
 
 /**
- * Clear session and hard-navigate to landing so guests always see
- * Login / Create account (logout, expired, or missing session).
+ * Clear session and hard-navigate to the public marketplace home.
  */
 export function signOutAndGoLanding(opts?: { refreshToken?: string | null }): void {
   const refreshToken = opts?.refreshToken ?? getRefreshToken();
