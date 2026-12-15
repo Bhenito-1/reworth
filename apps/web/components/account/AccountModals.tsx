@@ -35,26 +35,34 @@ import {
 import type { RegionCity } from "../../lib/region";
 import type { MeResponse } from "../../lib/types";
 
-type GooglePlace = {
-  formatted_address?: string;
-  address_components?: Array<{
-    long_name: string;
-    types: string[];
-  }>;
+type GoogleAddressPlace = {
+  formattedAddress?: string;
+  addressComponents?: Array<{ longText: string; types: string[] }>;
+  fetchFields: (options: { fields: string[] }) => Promise<void>;
+};
+
+type GoogleAddressPrediction = {
+  text: { toString: () => string };
+  toPlace: () => GoogleAddressPlace;
+};
+
+type GooglePlacesLibrary = {
+  AutocompleteSessionToken: new () => unknown;
+  AutocompleteSuggestion: {
+    fetchAutocompleteSuggestions: (request: {
+      input: string;
+      includedRegionCodes: string[];
+      includedPrimaryTypes: string[];
+      sessionToken: unknown;
+    }) => Promise<{ suggestions: Array<{ placePrediction?: GoogleAddressPrediction }> }>;
+  };
 };
 
 type GooglePlacesWindow = Window & {
   google?: {
     maps: {
-      places: {
-        Autocomplete: new (
-          input: HTMLInputElement,
-          options: { componentRestrictions: { country: string }; fields: string[]; types: string[] },
-        ) => {
-          addListener: (event: string, callback: () => void) => { remove: () => void };
-          getPlace: () => GooglePlace;
-        };
-      };
+      places?: unknown;
+      importLibrary: (name: "places") => Promise<unknown>;
     };
   };
 };
@@ -63,7 +71,7 @@ let googlePlacesLoader: Promise<void> | null = null;
 
 function loadGooglePlaces(): Promise<void> {
   if (typeof window === "undefined") return Promise.reject(new Error("Google Places is unavailable"));
-  if ((window as GooglePlacesWindow).google?.maps.places) return Promise.resolve();
+  if ((window as GooglePlacesWindow).google?.maps.importLibrary) return Promise.resolve();
   if (googlePlacesLoader) return googlePlacesLoader;
   const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   if (!key) return Promise.reject(new Error("Address suggestions are not configured"));
@@ -83,6 +91,59 @@ function loadGooglePlaces(): Promise<void> {
     document.head.appendChild(script);
   });
   return googlePlacesLoader;
+}
+
+function normalizeAddressPart(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function areaFromGoogleAddress(
+  address: string,
+  components: NonNullable<GoogleAddressPlace["addressComponents"]>,
+): string {
+  const choices = lagosPilotAreaChoices();
+  const preferredTypes = [
+    "neighborhood",
+    "sublocality_level_1",
+    "sublocality_level_2",
+    "sublocality_level_3",
+    "sublocality_level_4",
+    "sublocality_level_5",
+    "sublocality",
+    "postal_town",
+    "administrative_area_level_3",
+    "locality",
+  ];
+  const candidates = preferredTypes.flatMap((type) =>
+    components
+      .filter((component) => component.types.includes(type))
+      .map((component) => component.longText),
+  );
+  for (const candidate of candidates) {
+    const normalized = normalizeAddressPart(candidate);
+    const match = choices.find((choice) => normalizeAddressPart(choice.label) === normalized);
+    if (match) return match.value;
+  }
+
+  const normalizedAddress = ` ${normalizeAddressPart(address)} `;
+  const addressMatch = choices
+    .filter((choice) => normalizeAddressPart(choice.value) !== "other")
+    .sort((a, b) => b.label.length - a.label.length)
+    .find((choice) => normalizedAddress.includes(` ${normalizeAddressPart(choice.label)} `));
+  if (addressMatch) return addressMatch.value;
+
+  const detected = candidates.find((candidate) => {
+    const normalized = normalizeAddressPart(candidate);
+    return normalized && normalized !== "lagos" && normalized !== "nigeria";
+  });
+  return detected ?? choices.find((choice) => choice.label.toLowerCase() === "other")?.value ?? "other";
 }
 
 const modalCloseIcon = (
@@ -469,10 +530,14 @@ export function DeliveryAddressModal({
 }) {
   const [line1, setLine1] = useState(me.deliveryAddress?.line1 ?? "");
   const [area, setArea] = useState(me.deliveryAddress?.community ?? "");
-  const [city, setCity] = useState(me.deliveryAddress?.city || "Lagos");
   const [verifiedByGoogle, setVerifiedByGoogle] = useState(false);
   const [placesError, setPlacesError] = useState<string | null>(null);
-  const streetInputRef = useRef<HTMLInputElement>(null);
+  const [addressQuery, setAddressQuery] = useState("");
+  const [addressSuggestions, setAddressSuggestions] = useState<GoogleAddressPrediction[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const placesLibraryRef = useRef<GooglePlacesLibrary | null>(null);
+  const sessionTokenRef = useRef<unknown>(null);
+  const requestIdRef = useRef(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -480,55 +545,79 @@ export function DeliveryAddressModal({
     if (open) {
       setLine1(me.deliveryAddress?.line1 ?? "");
       setArea(me.deliveryAddress?.community ?? "");
-      setCity(me.deliveryAddress?.city || "Lagos");
       setVerifiedByGoogle(false);
       setPlacesError(null);
+      setAddressQuery("");
+      setAddressSuggestions([]);
+      sessionTokenRef.current = null;
       setError(null);
     }
   }, [open, me.deliveryAddress]);
 
   useEffect(() => {
-    if (!open || !streetInputRef.current) return;
+    const query = addressQuery.trim();
+    if (!open || query.length < 3) {
+      setAddressSuggestions([]);
+      setLoadingSuggestions(false);
+      return;
+    }
+    setLoadingSuggestions(true);
     let cancelled = false;
-    let listener: { remove: () => void } | undefined;
-    void loadGooglePlaces()
-      .then(() => {
+    const requestId = ++requestIdRef.current;
+    const timer = window.setTimeout(() => {
+      setLoadingSuggestions(true);
+      void (async () => {
+        await loadGooglePlaces();
         const google = (window as GooglePlacesWindow).google;
-        if (cancelled || !streetInputRef.current || !google) return;
-        const autocomplete = new google.maps.places.Autocomplete(
-          streetInputRef.current,
-          { componentRestrictions: { country: "ng" }, fields: ["formatted_address", "address_components"], types: ["address"] },
-        );
-        listener = autocomplete.addListener("place_changed", () => {
-          const place = autocomplete.getPlace();
-          if (!place.formatted_address) {
-            setVerifiedByGoogle(false);
-            setPlacesError("Choose a complete address from the suggestions.");
-            return;
-          }
-          setLine1(place.formatted_address);
-          setVerifiedByGoogle(true);
-          setPlacesError(null);
-          const components = place.address_components ?? [];
-          const suburb = components.find((item) => item.types.some((type) => ["sublocality_level_1", "sublocality", "neighborhood"].includes(type)))?.long_name;
-          if (suburb) {
-            const matchingArea = lagosPilotAreaChoices().find(
-              (choice) => choice.value.toLowerCase() === suburb.toLowerCase() || choice.label.toLowerCase() === suburb.toLowerCase(),
-            );
-            if (matchingArea) setArea(matchingArea.value);
-          }
-          const locality = components.find((item) => item.types.includes("locality"))?.long_name;
-          if (locality) setCity(locality);
+        if (!google?.maps.importLibrary) throw new Error("Google Places autocomplete is unavailable");
+        const places = placesLibraryRef.current ?? await google.maps.importLibrary("places") as GooglePlacesLibrary;
+        placesLibraryRef.current = places;
+        sessionTokenRef.current ??= new places.AutocompleteSessionToken();
+        const result = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: query,
+          includedRegionCodes: ["ng"],
+          includedPrimaryTypes: ["street_address", "premise", "subpremise", "route"],
+          sessionToken: sessionTokenRef.current,
         });
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setPlacesError(err instanceof Error ? err.message : "Address suggestions are unavailable");
+        if (cancelled || requestId !== requestIdRef.current) return;
+        setAddressSuggestions(result.suggestions.flatMap((item) => item.placePrediction ? [item.placePrediction] : []));
+        setPlacesError(null);
+        setLoadingSuggestions(false);
+      })().catch((err: unknown) => {
+        if (cancelled || requestId !== requestIdRef.current) return;
+        setAddressSuggestions([]);
+        setPlacesError(err instanceof Error ? err.message : "Address suggestions are unavailable");
+        setLoadingSuggestions(false);
       });
+    }, 250);
     return () => {
       cancelled = true;
-      listener?.remove();
+      window.clearTimeout(timer);
     };
-  }, [open]);
+  }, [addressQuery, open]);
+
+  async function selectAddress(prediction: GoogleAddressPrediction) {
+    setLoadingSuggestions(true);
+    setPlacesError(null);
+    try {
+      const place = prediction.toPlace();
+      await place.fetchFields({ fields: ["formattedAddress", "addressComponents"] });
+      const address = place.formattedAddress?.trim();
+      if (!address) throw new Error("Google did not return a complete address. Choose another suggestion.");
+      setLine1(address);
+      setAddressQuery("");
+      setAddressSuggestions([]);
+      setVerifiedByGoogle(true);
+      sessionTokenRef.current = null;
+      const components = place.addressComponents ?? [];
+      setArea(areaFromGoogleAddress(address, components));
+    } catch (err) {
+      setVerifiedByGoogle(false);
+      setPlacesError(err instanceof Error ? err.message : "Could not verify this address");
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  }
 
   const savedLine1 = (me.deliveryAddress?.line1 ?? "").trim();
   const savedArea = (me.deliveryAddress?.community ?? "").trim();
@@ -557,7 +646,7 @@ export function DeliveryAddressModal({
     try {
       const saved = await saveMyDeliveryAddress(token, {
         line1: line1.trim(),
-        city: city || "Lagos",
+        city: "Lagos",
         community: area.trim(),
       });
       onSaved({ ...me, deliveryAddress: saved });
@@ -589,43 +678,74 @@ export function DeliveryAddressModal({
             optionFilterProp="label"
             placeholder="Select an area"
             disabled={saving}
-            value={
-              pilotChoices.some((a) => a.value === area) ? area : undefined
-            }
+            value={area || undefined}
             onChange={(val) => setArea(val)}
-            options={pilotChoices.map((item) => ({
-              value: item.value,
-              label: item.label,
-            }))}
+            options={[
+              ...pilotChoices.map((item) => ({ value: item.value, label: item.label })),
+              ...(area && !pilotChoices.some((item) => item.value === area)
+                ? [{ value: area, label: area }]
+                : []),
+            ]}
           />
         </Form.Item>
 
         <Form.Item label="Street / building" required>
-          <Input
-            size="large"
-            placeholder="e.g. 14 Bode Thomas Street"
-            value={line1}
-            disabled={saving}
-            ref={streetInputRef}
-            onChange={(e) => {
-              setLine1(e.target.value);
-              setVerifiedByGoogle(false);
-            }}
-          />
+          <div className="relative z-[1051]">
+            <Input
+              size="large"
+              placeholder="Start typing a street address"
+              value={line1}
+              disabled={saving}
+              autoComplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={loadingSuggestions || addressSuggestions.length > 0}
+              aria-controls="delivery-address-suggestions"
+              onChange={(e) => {
+                setLine1(e.target.value);
+                setAddressQuery(e.target.value);
+                setAddressSuggestions([]);
+                setVerifiedByGoogle(false);
+                setPlacesError(null);
+              }}
+            />
+            {loadingSuggestions || addressSuggestions.length > 0 ? (
+              <div
+                id="delivery-address-suggestions"
+                role="listbox"
+                aria-label="Google address suggestions"
+                className="absolute left-0 right-0 top-[calc(100%+6px)] z-[1060] overflow-hidden rounded-2xl border border-[var(--rw-border)] bg-white shadow-[0_16px_40px_rgba(23,42,58,0.2)]"
+              >
+                {loadingSuggestions && addressSuggestions.length === 0 ? (
+                  <p className="px-4 py-3 text-sm text-[var(--rw-ink-muted)]">Searching Google addresses…</p>
+                ) : null}
+                {!loadingSuggestions && addressSuggestions.length === 0 ? (
+                  <p className="px-4 py-3 text-sm text-[var(--rw-ink-muted)]">No matching address. Try adding the area or street name.</p>
+                ) : null}
+                {addressSuggestions.map((prediction, index) => (
+                  <button
+                    key={`${prediction.text.toString()}-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected="false"
+                    disabled={loadingSuggestions || saving}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => void selectAddress(prediction)}
+                    className="block w-full border-b border-[var(--rw-border)] px-4 py-3 text-left text-sm text-[var(--rw-ink)] last:border-b-0 hover:bg-[var(--rw-bg)] focus-visible:bg-[var(--rw-bg)] focus-visible:outline-none disabled:opacity-60"
+                  >
+                    <span className="block">{prediction.text.toString()}</span>
+                  </button>
+                ))}
+                <div className="border-t border-[var(--rw-border)] px-4 py-2 text-right text-[10px] font-medium tracking-wide text-[#5f6368]">
+                  Powered by Google
+                </div>
+              </div>
+            ) : null}
+          </div>
           <Typography.Text type={verifiedByGoogle ? "success" : "secondary"} className="-mt-4 mb-4 block text-xs">
-            {verifiedByGoogle ? "Address selected from Google Maps" : "Start typing and select a Google Maps suggestion"}
+            {verifiedByGoogle ? "Address selected from Google Maps" : loadingSuggestions ? "Searching Google addresses…" : "Type at least 3 characters, then choose an address suggestion"}
           </Typography.Text>
           {placesError ? <Alert type="warning" showIcon message={placesError} className="mb-4 rounded-2xl" /> : null}
-        </Form.Item>
-
-        <Form.Item label="City">
-          <Select
-            size="large"
-            value={city}
-            disabled={saving}
-            onChange={(val) => setCity(val)}
-            options={[{ value: "Lagos", label: "Lagos" }]}
-          />
         </Form.Item>
 
         {error ? (
