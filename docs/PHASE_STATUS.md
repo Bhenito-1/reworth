@@ -10,8 +10,15 @@
 ## Account delivery address verification (2026-12-14)
 
 - Account delivery address uses Google Places Autocomplete, restricted to Nigeria; saving a changed address requires selecting a suggestion.
-- Local key is in ignored `apps/web/.env.local` as `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`; configure the same variable in deployment and restrict the key by HTTP referrer and Places API in Google Cloud.
+- `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is read by the web app; configure it in the web deployment and restrict it by HTTP referrer and the Maps JavaScript, Places, and Geocoding services in Google Cloud.
+- Web CSP allows the Google Maps script, tiles, fonts, frames, and service requests used by the map and address autocomplete; the home map explicitly loads Google's Geocoding library before placing community markers.
 - Home proximity panel uses Google Maps with markers for up to five current marketplace hotspot communities; Google Geocoding API access is also required because configured region coordinates are fallback duplicates.
+
+## Guest shopping access (2026-12-14)
+
+- `/` opens marketplace discovery for signed-in and guest visitors; guests can browse listings, use search, and keep one cart item in local storage.
+- Checkout and `/sell` entry prompt for signup, preserving the intended route; signup merges a guest cart into the account cart on checkout/cart load.
+- Account carts remain single-item per `apps/api/src/cart/cart.service.ts`.
 
 ## Cart, units, and seller confirmation (ADR-011)
 

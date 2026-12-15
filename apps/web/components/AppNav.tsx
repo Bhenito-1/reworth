@@ -4,7 +4,7 @@ import { BrandMark } from "@/components/BrandMark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { getRefreshToken, signOutAndGoLanding } from "../lib/auth";
+import { AUTH_CHANGED_EVENT, getRefreshToken, isAuthed, signOutAndGoLanding } from "../lib/auth";
 import {
   NotificationBell,
   useUnreadNotificationCount,
@@ -211,9 +211,11 @@ function Icon({ name }: { name: Item["icon"] }) {
 
 function AccountMenu({
   pathname,
+  authenticated,
   onLogout,
 }: {
   pathname: string;
+  authenticated: boolean;
   onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -261,7 +263,7 @@ function AccountMenu({
           role="menu"
           className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-52 overflow-hidden rounded-2xl border border-[var(--rw-border)] bg-[var(--rw-bg-elevated)] py-1 shadow-[0_16px_40px_rgba(23,42,58,0.12)]"
         >
-          {ACCOUNT_MENU.map((item) => {
+          {ACCOUNT_MENU.filter((item) => authenticated || item.href === "/cart").map((item) => {
             const active = item.match(pathname);
             return (
               <Link
@@ -282,14 +284,19 @@ function AccountMenu({
               </Link>
             );
           })}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={onLogout}
-            className="flex w-full items-center px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-[var(--rw-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--rw-accent)]"
-          >
-            Log out
-          </button>
+          {authenticated ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={onLogout}
+              className="flex w-full items-center px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-[var(--rw-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--rw-accent)]"
+            >Log out</button>
+          ) : (
+            <>
+              <Link role="menuitem" href="/login?mode=signup" onClick={() => setOpen(false)} className="flex px-3 py-2 text-sm font-semibold text-[var(--rw-accent)] hover:bg-[var(--rw-bg)]">Sign up</Link>
+              <Link role="menuitem" href="/login" onClick={() => setOpen(false)} className="flex px-3 py-2 text-sm font-medium text-[var(--rw-ink)] hover:bg-[var(--rw-bg)]">Sign in</Link>
+            </>
+          )}
         </div>
       ) : null}
     </div>
@@ -298,16 +305,18 @@ function AccountMenu({
 
 function NavLinks({
   pathname,
+  authenticated,
   onNavigate,
   className,
 }: {
   pathname: string;
+  authenticated: boolean;
   onNavigate?: () => void;
   className?: string;
 }) {
   return (
     <ul className={["flex flex-col gap-1 px-3", className].filter(Boolean).join(" ")}>
-      {ITEMS.map((item) => {
+      {ITEMS.filter((item) => authenticated || ["/", "/search", "/sell", "/cart"].includes(item.href)).map((item) => {
         const active = item.match(pathname);
         return (
           <li key={item.href}>
@@ -336,7 +345,18 @@ export function AppNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [maskHeight, setMaskHeight] = useState(0);
+  const [authenticated, setAuthenticated] = useState(() => isAuthed());
   const unreadNotifications = useUnreadNotificationCount();
+
+  useEffect(() => {
+    const sync = () => setAuthenticated(isAuthed());
+    window.addEventListener(AUTH_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(AUTH_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -421,7 +441,7 @@ export function AppNav() {
       </div>
       <nav aria-label="Primary" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [-webkit-overflow-scrolling:touch]">
-          <NavLinks pathname={pathname} onNavigate={opts?.onNavigate} />
+          <NavLinks pathname={pathname} authenticated={authenticated} onNavigate={opts?.onNavigate} />
           <div className="flex flex-col gap-1 px-3 pb-2 pt-1">
           <a
             href="/#how"
@@ -455,13 +475,13 @@ export function AppNav() {
         </div>
       </nav>
       <div className="border-t border-[var(--rw-border)] p-3">
-        <button
+        {authenticated ? <button
           type="button"
           onClick={() => void logout()}
           className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-600 hover:bg-[var(--rw-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)]"
         >
           Log out
-        </button>
+        </button> : <Link href="/login?mode=signup" onClick={opts?.onNavigate} className="block w-full rounded-xl bg-[var(--rw-accent)] px-3 py-2.5 text-center text-sm font-semibold text-[var(--rw-on-accent)]">Sign up</Link>}
       </div>
     </div>
   );
@@ -489,7 +509,7 @@ export function AppNav() {
           </Link>
           <nav aria-label="Primary" className="flex min-w-0 flex-1 justify-center">
             <ul className="flex items-center gap-1">
-              {BAR_LINKS.map((item) => {
+              {BAR_LINKS.filter((item) => authenticated || !["/selling", "/orders"].includes(item.href)).map((item) => {
                 const active = item.match(pathname);
                 const hash = item.href.includes("#");
                 const href =
@@ -541,7 +561,7 @@ export function AppNav() {
               })}
             </ul>
           </nav>
-          <Link
+          {authenticated ? <Link
             href="/chats"
             aria-label="Chats"
             aria-current={pathname.startsWith("/chats") ? "page" : undefined}
@@ -553,16 +573,16 @@ export function AppNav() {
             ].join(" ")}
           >
             <Icon name="chats" />
-          </Link>
-          <NotificationBell count={unreadNotifications} className="" />
+          </Link> : null}
+          {authenticated ? <NotificationBell count={unreadNotifications} className="" /> : null}
           <Link
-            href="/sell"
+            href={authenticated ? "/sell" : "/login?mode=signup&next=%2Fsell"}
             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--rw-accent)] px-3.5 py-2 text-sm font-semibold text-[var(--rw-on-accent)] hover:bg-[var(--rw-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rw-accent)] focus-visible:ring-offset-2"
           >
             <span aria-hidden>+</span>
             List item
           </Link>
-          <AccountMenu pathname={pathname} onLogout={() => void logout()} />
+          <AccountMenu pathname={pathname} authenticated={authenticated} onLogout={() => void logout()} />
         </div>
       </div>
 
@@ -581,7 +601,7 @@ export function AppNav() {
         <p className="text-base font-semibold tracking-tight">
           <BrandMark size={28} nameClassName="" priority />
         </p>
-        <NotificationBell count={unreadNotifications} />
+        {authenticated ? <NotificationBell count={unreadNotifications} /> : <Link href="/cart" aria-label="Cart" className="ml-auto text-sm font-semibold">Cart</Link>}
       </div>
 
       {open ? (

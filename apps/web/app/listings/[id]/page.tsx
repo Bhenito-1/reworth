@@ -167,17 +167,13 @@ export default function ListingPdpPage() {
         }
         return;
       }
-      if (token) {
-        void listCart(token)
-          .then((items) => {
-            setInCart(
-              items.find((item) => item.listing.id === id)?.quantity ?? 0,
-            );
-          })
-          .catch(() => undefined);
-      } else {
-        setInCart(0);
-      }
+      void listCart(token)
+        .then((items) => {
+          setInCart(
+            items.find((item) => item.listing.id === id)?.quantity ?? 0,
+          );
+        })
+        .catch(() => undefined);
       void fetchRecommendations(
         {
           surface: "similar",
@@ -316,14 +312,13 @@ export default function ListingPdpPage() {
 
   async function saveToCart() {
     if (!id || !listing) return;
-    const token = requireAuth();
-    if (!token) return;
+    const token = getAccessToken();
     const stock = listing.quantityAvailable ?? 1;
     const adding = Math.min(qty, Math.max(0, stock - inCart));
     if (adding < 1) return;
     setCartBusy(true);
     try {
-      const saved = await addToCart(token, id, inCart + adding);
+      const saved = await addToCart(token, id, inCart + adding, listing);
       setInCart(saved.quantity);
       setQty(1);
       setCartReady(true);
@@ -867,7 +862,6 @@ export default function ListingPdpPage() {
                         });
                         return;
                       }
-                      if (!requireAuth()) return;
                       if (stock < 1) {
                         setToast({
                           message: "No units available for this listing.",
@@ -1144,7 +1138,6 @@ export default function ListingPdpPage() {
               variant="primary"
               onClick={() => {
                 if (!id) return;
-                if (!requireAuth()) return;
                 router.push(`/checkout?listingId=${id}`);
               }}
             >

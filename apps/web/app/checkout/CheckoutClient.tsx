@@ -23,6 +23,7 @@ import {
   quoteCart,
   removeFromCart,
   computeCartItemTotals,
+  migrateGuestCart,
   type CartItem,
   type CartQuote,
 } from "../../lib/cart";
@@ -147,13 +148,14 @@ export default function CheckoutPage() {
         : `/checkout?listingId=${listingId}${
             orderIntentId ? `&orderIntentId=${orderIntentId}` : ""
           }${offerId ? `&offerId=${offerId}` : ""}`;
-      router.replace(`/login?next=${encodeURIComponent(next)}`);
+      router.replace(`/login?mode=signup&next=${encodeURIComponent(next)}`);
       return;
     }
     if (cartMode) {
       setLoading(true);
       setError(null);
       try {
+        await migrateGuestCart(token);
         const [items, me] = await Promise.all([
           listCart(token),
           apiFetch<MeResponse>("/me", { token }),

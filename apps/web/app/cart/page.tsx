@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { formatNgn } from "@reworth/shared";
 import { Button, EmptyState, Skeleton, Toast } from "@reworth/ui-web";
 import { ApiError } from "../../lib/api";
 import { getAccessToken } from "../../lib/auth";
 import {
   listCart,
+  migrateGuestCart,
   removeFromCart,
   updateCartQuantity,
   type CartItem,
@@ -17,7 +17,6 @@ import { listingImageUrl, listingPdpHref } from "../../lib/listings";
 import type { PublicListing } from "../../lib/types";
 
 export default function CartPage() {
-  const router = useRouter();
   const [items, setItems] = useState<CartItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -25,17 +24,14 @@ export default function CartPage() {
 
   const load = useCallback(async () => {
     const token = getAccessToken();
-    if (!token) {
-      router.replace("/login");
-      return;
-    }
     try {
+      if (token) await migrateGuestCart(token);
       setItems(await listCart(token));
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load cart");
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -43,7 +39,6 @@ export default function CartPage() {
 
   async function changeQty(item: CartItem, quantity: number) {
     const token = getAccessToken();
-    if (!token) return;
     setBusyId(item.listing.id);
     try {
       await updateCartQuantity(token, item.listing.id, quantity);
@@ -57,7 +52,6 @@ export default function CartPage() {
 
   async function remove(item: CartItem) {
     const token = getAccessToken();
-    if (!token) return;
     setBusyId(item.listing.id);
     try {
       await removeFromCart(token, item.listing.id);

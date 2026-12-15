@@ -35,7 +35,7 @@ import { getRegion, listRegions, type RegionCity } from "../../lib/region";
 import { formatNgn } from "@reworth/shared";
 import { addToCart, cartAddErrorMessage } from "../../lib/cart";
 import { listingPdpHref } from "../../lib/listings";
-import type { CategoryNode, HomeRail, RadiusKm } from "../../lib/types";
+import type { CategoryNode, HomeRail, PublicListing, RadiusKm } from "../../lib/types";
 
 function listingInCategory(
   item: { category: { id: string; slug: string } | null },
@@ -318,14 +318,10 @@ export function DiscoveryHomePage() {
     }
   }
 
-  async function addListingToCart(listing: { id: string }) {
+  async function addListingToCart(listing: PublicListing) {
     const token = getAccessToken();
-    if (!token) {
-      setToast({ message: "Sign in to use the cart", tone: "warn" });
-      return;
-    }
     try {
-      await addToCart(token, listing.id, 1);
+      await addToCart(token, listing.id, 1, listing);
       setToast({ message: "Added to cart", tone: "success" });
     } catch (err) {
       setToast({ message: cartAddErrorMessage(err), tone: "error" });

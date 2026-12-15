@@ -31,11 +31,14 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-      "style-src 'self' 'unsafe-inline'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.googleapis.com https://*.gstatic.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
       // https: covers production object storage. Local media is http on :9000 (s3mock) or :3001 (API disk).
-      ["img-src 'self' data: blob: https: http://localhost:9000 http://127.0.0.1:9000 http://localhost:3001 http://127.0.0.1:3001", ...API.http].join(" "),
-      ["connect-src 'self' http://localhost:3001 ws://localhost:3001 ws://127.0.0.1:3001", ...API.http, ...API.ws, "https: wss:"].join(" "),
+      ["img-src 'self' data: blob: https: https://*.googleapis.com https://*.gstatic.com https://*.google.com http://localhost:9000 http://127.0.0.1:9000 http://localhost:3001 http://127.0.0.1:3001", ...API.http].join(" "),
+      ["connect-src 'self' http://localhost:3001 ws://localhost:3001 ws://127.0.0.1:3001", ...API.http, ...API.ws, "https: wss: https://*.googleapis.com https://*.gstatic.com https://*.google.com"].join(" "),
+      "frame-src 'self' https://*.google.com https://*.googleapis.com",
+      "worker-src 'self' blob:",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "object-src 'none'",
